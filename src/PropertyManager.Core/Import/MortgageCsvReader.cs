@@ -51,6 +51,16 @@ public static class MortgageCsvReader
         };
     }
 
+    /// <summary>
+    /// True when a CSV's columns look like a lender's payment history (separate principal and interest columns), so the
+    /// bank import can point the owner to the mortgage import instead.
+    /// </summary>
+    public static bool LooksLikeMortgageHistory(IReadOnlyList<string> headers)
+    {
+        var detected = DetectColumns(headers);
+        return detected.PrincipalColumn is not null && detected.InterestColumn is not null;
+    }
+
     public static bool IsComplete(BankAccount m) =>
         m.DateColumn is not null && m.PrincipalColumn is not null && m.InterestColumn is not null;
 
