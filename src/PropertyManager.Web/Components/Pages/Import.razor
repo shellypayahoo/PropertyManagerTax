@@ -1,16 +1,38 @@
 @page "/import"
 @inject IDbContextFactory<PropertyManagerDbContext> DbFactory
 @inject ImportService ImportService
-@* Bank and Zelle CSV import in three steps: upload, match the columns, then review every row (each pre-filled from
-   rules and past choices) before anything is saved. Rows already imported into the same account are skipped. *@
+@* Import page: offers the mortgage import up front, then bank and Zelle CSV import in three steps: upload, match the columns, then review every row (each pre-filled from
+   rules and past choices) before anything is saved. Rows already imported into the same account are skipped.
+   A file with principal and interest columns is pointed to the mortgage import instead. *@
 
 <PageTitle>Import</PageTitle>
 
-<h1>Import bank transactions</h1>
+<h1>Import</h1>
 
 @switch (step)
 {
     case Step.Upload:
+        @* Two kinds of file come in here; the mortgage one is easy to miss as a link, so both are offered up front. *@
+        <div class="row g-3 mb-4" style="max-width: 56rem">
+            <div class="col-md-6">
+                <div class="card h-100 border-primary">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Bank or Zelle statement</h2>
+                        <p class="card-text small text-muted mb-0">Rent coming in and bills going out, from your checking account or Zelle. Use the form below.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Mortgage payment history</h2>
+                        <p class="card-text small text-muted">From your mortgage company (Rocket, Lakeview, ...). Splits each payment into interest, principal, and escrow.</p>
+                        <a class="btn btn-primary btn-sm" href="import/mortgage">Import a mortgage history</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <h2 class="h5">Bank or Zelle statement</h2>
         <p class="text-muted">
             Download transactions as a CSV file from your bank's website, then upload the file here. You'll review every
             row before anything is saved, and rows you've imported before are skipped automatically.
@@ -48,8 +70,19 @@
             </div>
         </div>
         <FormError Message="@error" />
+        @if (looksLikeMortgage)
+        {
+            <div class="alert alert-warning mt-3" style="max-width: 48rem">
+                <strong>This looks like a mortgage payment history</strong>, not a bank statement: it has separate principal
+                and interest columns. Import it with the mortgage import so each payment is split into interest (deductible),
+                principal, and escrow.
+                <div class="mt-2">
+                    <a class="btn btn-primary btn-sm" href="import/mortgage">Go to the mortgage import</a>
+                    <button class="btn btn-link btn-sm" @onclick="ContinueAsBankAsync">It's a bank statement; continue</button>
+                </div>
+            </div>
+        }
         <p class="mt-4">
-            <a href="import/mortgage">Import a mortgage payment history</a> (splits payments into interest, principal, and escrow) ·
             <a href="import/rules">Manage saved rules</a>
         </p>
         break;
@@ -239,6 +272,9 @@
     private ImportSummary? summary;
     private string? error;
     private bool saving;
+    private bool looksLikeMortgage;
+    private List<string[]> parsed = [];
+    private int dataStart;
 
     private string bulkKind = "";
     private string bulkProperty = "";
@@ -266,6 +302,7 @@
     private async Task LoadFileAsync(InputFileChangeEventArgs e)
     {
         error = null;
+        looksLikeMortgage = false;
         if (accountId == 0 && string.IsNullOrWhiteSpace(newAccountName))
         {
             error = "Name the account first, then choose the file again.";
@@ -291,14 +328,29 @@
             ? new BankAccount { Name = newAccountName.Trim(), IsRentalOnly = newAccountRentalOnly }
             : accounts.Single(a => a.Id == accountId);
 
-        var parsed = CsvParser.Parse(csvText);
-        var (found, dataStart) = BankCsvReader.FindHeader(parsed);
-        headers = found;
+        parsed = CsvParser.Parse(csvText);
+        (headers, dataStart) = BankCsvReader.FindHeader(parsed);
         if (headers.Count == 0)
         {
             error = "That file doesn't look like a bank CSV export (no dates found).";
             return;
         }
+        if (MortgageCsvReader.LooksLikeMortgageHistory(headers))
+        {
+            looksLikeMortgage = true;
+            return;
+        }
+        await ContinueWithFileAsync();
+    }
+
+    private async Task ContinueAsBankAsync()
+    {
+        looksLikeMortgage = false;
+        await ContinueWithFileAsync();
+    }
+
+    private async Task ContinueWithFileAsync()
+    {
 
         var savedLayoutFits = BankCsvReader.IsComplete(account)
             && new[] { account.DateColumn, account.DescriptionColumn, account.AmountColumn, account.DebitColumn, account.CreditColumn, account.DirectionColumn }
