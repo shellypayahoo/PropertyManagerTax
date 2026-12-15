@@ -9,9 +9,9 @@ namespace PropertyManager.Core.Reports;
 /// <param name="PaidByCard">Card payments, which the card company reports instead.</param>
 /// <param name="NotForServices">Interest, insurance, taxes, utilities, and the like, which don't go on a 1099-NEC.</param>
 public record Vendor1099(
-    Vendor Vendor, decimal Reportable, decimal PaidByCard, decimal NotForServices, int Payments, bool W9InDocuments, bool Needs1099)
+    Vendor Vendor, decimal Reportable, decimal PaidByCard, decimal NotForServices, int Payments, bool Needs1099)
 {
-    public bool HasW9 => Vendor.HasW9 || W9InDocuments;
+    public bool HasW9 => Vendor.HasW9;
 }
 
 /// <summary>
@@ -38,10 +38,6 @@ public class Form1099Report(IDbContextFactory<PropertyManagerDbContext> dbFactor
         var expenses = await db.Expenses.AsNoTracking().Include(e => e.Vendor)
             .Where(e => e.VendorId != null && e.Date >= from && e.Date <= to)
             .ToListAsync(ct);
-        var taxForms = await db.BusinessDocuments.AsNoTracking()
-            .Where(d => d.Kind == BusinessDocumentKind.TaxForm)
-            .Select(d => d.Description + " " + d.FileName)
-            .ToListAsync(ct);
 
         return expenses.GroupBy(e => e.VendorId!.Value)
             .Select(g =>
@@ -55,7 +51,6 @@ public class Form1099Report(IDbContextFactory<PropertyManagerDbContext> dbFactor
                     services.Where(e => e.PaidWith == PaymentMethod.Card).Sum(e => e.Amount),
                     g.Where(e => !CountsToward1099(e.Category)).Sum(e => e.Amount),
                     g.Count(),
-                    taxForms.Any(t => t.Contains(vendor.Name.Trim(), StringComparison.OrdinalIgnoreCase)),
                     !vendor.Exempt1099 && reportable >= limit);
             })
             .OrderByDescending(v => v.Needs1099).ThenByDescending(v => v.Reportable).ThenBy(v => v.Vendor.Name)

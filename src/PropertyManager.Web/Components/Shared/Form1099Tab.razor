@@ -7,8 +7,8 @@
 <p class="text-muted" style="max-width: 56rem">
     Vendors you paid in @Year and whether they look to need a <strong>Form 1099-NEC</strong>: paid at least the threshold for
     services, not counting card payments (the card company reports those) or interest, insurance, taxes, and utilities.
-    Tick <strong>Exempt</strong> for corporations, stores, and utilities, which don't get one. A W-9 counts as on file when
-    you tick it here or a 1099/W-9 document on the <a href="documents">Documents</a> page mentions the vendor's name.
+    Tick <strong>Exempt</strong> for corporations, stores, and utilities, which don't get one.
+    Tick <strong>W-9</strong> only after you confirm you have that vendor's W-9. Uploading a file on the <a href="documents">Documents</a> page does not tick the box.
 </p>
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <label for="threshold" class="mb-0">Threshold</label>
@@ -64,8 +64,7 @@
                             else { <span class="text-muted small">Under threshold</span> }
                         </td>
                         <td class="text-center">
-                            <input class="form-check-input" type="checkbox" aria-label="W-9 on file" checked="@r.HasW9" disabled="@(r.W9InDocuments && !r.Vendor.HasW9)"
-                                   title="@(r.W9InDocuments ? "Found on the Documents page" : "Tick when you have their W-9")"
+                            <input class="form-check-input" type="checkbox" aria-label="W-9 on file for @r.Vendor.Name" checked="@r.HasW9"
                                    @onchange="e => SetAsync(r.Vendor.Id, hasW9: (bool)e.Value!)" />
                         </td>
                         <td class="text-center">
