@@ -205,7 +205,7 @@ public class AssistantTools(
                 foreach (var lease in unit.Leases.OrderByDescending(l => l.StartDate))
                 {
                     var state = lease.IsActiveOn(Today) ? "current" : lease.StartDate > Today ? "future" : "ended";
-                    text.AppendLine($"    Lease #{lease.Id} ({state}): {lease.TenantNames}, {lease.StartDate:yyyy-MM-dd} to {(lease.EndDate is { } e ? e.ToString("yyyy-MM-dd") : "month-to-month")}, rent {Money(lease.MonthlyRent)}, deposit {Money(lease.SecurityDeposit)}");
+                    text.AppendLine($"    Lease #{lease.Id} ({state}): {lease.TenantNames}, {lease.StartDate:yyyy-MM-dd} to {(lease.EndDate is { } e ? e.ToString("yyyy-MM-dd") : "month-to-month")}, rent {Money(lease.RentFor(Today))}, deposit {Money(lease.SecurityDeposit)}");
                     foreach (var tenant in lease.Tenants)
                     {
                         text.AppendLine($"      Tenant {tenant.FullName}: phone {tenant.Phone ?? "-"}, email {tenant.Email ?? "-"}{(string.IsNullOrWhiteSpace(tenant.Notes) ? "" : ", notes: " + tenant.Notes)}");

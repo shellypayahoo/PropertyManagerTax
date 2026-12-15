@@ -864,6 +864,22 @@ namespace PropertyManager.Core.Data.Migrations
                     b.ToTable("LeaseDocuments");
                 });
 
+            modelBuilder.Entity("PropertyManager.Core.Entities.LeaseRentChange", b =>
+                {
+                    b.Property<int>("LeaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("EffectiveMonth")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("LeaseId", "EffectiveMonth");
+
+                    b.ToTable("LeaseRentChange");
+                });
+
             modelBuilder.Entity("PropertyManager.Core.Entities.MaintenanceRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -1672,6 +1688,15 @@ namespace PropertyManager.Core.Data.Migrations
                     b.Navigation("Lease");
                 });
 
+            modelBuilder.Entity("PropertyManager.Core.Entities.LeaseRentChange", b =>
+                {
+                    b.HasOne("PropertyManager.Core.Entities.Lease", null)
+                        .WithMany("RentChanges")
+                        .HasForeignKey("LeaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PropertyManager.Core.Entities.MaintenanceRequest", b =>
                 {
                     b.HasOne("PropertyManager.Core.Entities.CalendarEvent", "CalendarEvent")
@@ -1842,6 +1867,8 @@ namespace PropertyManager.Core.Data.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("Payments");
+
+                    b.Navigation("RentChanges");
                 });
 
             modelBuilder.Entity("PropertyManager.Core.Entities.MaintenanceRequest", b =>

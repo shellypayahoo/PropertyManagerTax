@@ -141,7 +141,7 @@ public static class TransactionClassifier
             var month = RentPayment.MonthOf(row.Date);
             var lease = context.Leases.FirstOrDefault(l => l.Id == item.LeaseId);
             var paidByHand = context.ManualRentPayments.Where(p => p.LeaseId == item.LeaseId && p.ForMonth == month).Sum(p => p.Amount);
-            if (lease is not null && paidByHand > 0m && paidByHand + row.Amount > lease.MonthlyRent)
+            if (lease is not null && paidByHand > 0m && paidByHand + row.Amount > lease.RentFor(month))
             {
                 item.Kind = TransactionKind.Ignored;
                 item.Reason = $"{month:MMMM} rent is already recorded ({paidByHand:C0}); this would pay it twice";

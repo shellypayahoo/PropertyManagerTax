@@ -23,6 +23,24 @@ public class RentScheduleTests
     }
 
     [Fact]
+    public void RentChangesPreservePaidMonthsAndUseTheLatestEffectiveRate()
+    {
+        var lease = LeaseWith(Paid(6, 4500m), Paid(7, 4500m));
+        lease.RentChanges =
+        [
+            new() { EffectiveMonth = new(2026, 9, 1), Amount = 4400m },
+            new() { EffectiveMonth = new(2026, 7, 1), Amount = 4600m },
+        ];
+
+        var june = RentSchedule.ForMonth(lease, new(2026, 6, 1), Today);
+        Assert.Equal((RentStatus.Paid, 0m), (june.Status, june.Balance));
+        Assert.Equal(100m, RentSchedule.ForMonth(lease, new(2026, 7, 1), Today).Balance);
+        Assert.Null(RentSchedule.CheckNewPayment(lease, new(2026, 7, 1), Today, 100m, Today));
+        Assert.Equal(4600m, RentSchedule.ForMonth(lease, new(2026, 8, 31), Today).Due);
+        Assert.Equal(4400m, RentSchedule.ForMonth(lease, new(2026, 9, 1), Today).Due);
+    }
+
+    [Fact]
     public void LatePaymentCountsTowardTheMonthItIsFor()
     {
         // October rent paid on November 2.

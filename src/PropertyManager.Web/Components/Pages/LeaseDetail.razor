@@ -57,7 +57,6 @@ else
     <EditForm Model="form" OnValidSubmit="SaveAsync" FormName="edit-lease" class="row g-2 align-items-end">
         <div class="col-md-3"><label class="form-label">Start</label><InputDate @bind-Value="form.StartDate" class="form-control" /></div>
         <div class="col-md-3"><label class="form-label">End (blank = month-to-month)</label><InputDate @bind-Value="form.EndDate" class="form-control" /></div>
-        <div class="col-md-2"><label class="form-label">Monthly rent</label><InputNumber @bind-Value="form.MonthlyRent" class="form-control" /></div>
         <div class="col-md-2"><label class="form-label">Security deposit</label><InputNumber @bind-Value="form.SecurityDeposit" class="form-control" /></div>
         <div class="col-md-2">
             <button type="submit" class="btn btn-primary w-100">Save</button>
@@ -65,6 +64,8 @@ else
     </EditForm>
     <FormError Message="@error" />
     @if (saved) { <div class="text-success small mt-1">Saved.</div> }
+
+    <LeaseRentHistory @key="Id" Lease="lease" OnSaved="LoadAsync" />
 
     @if (Features.CurrentValue.Calendar && lease.EndDate is { } leaseEnd)
     {
@@ -252,7 +253,6 @@ else
             {
                 StartDate = lease.StartDate,
                 EndDate = lease.EndDate,
-                MonthlyRent = lease.MonthlyRent,
                 SecurityDeposit = lease.SecurityDeposit,
             };
         }
@@ -335,7 +335,6 @@ else
         {
             entity.StartDate = form.StartDate;
             entity.EndDate = form.EndDate;
-            entity.MonthlyRent = form.MonthlyRent;
             entity.SecurityDeposit = form.SecurityDeposit;
             await db.SaveChangesAsync();
             saved = true;
@@ -349,11 +348,6 @@ else
         {
             return "End date must be on or after the start date.";
         }
-        if (form.MonthlyRent <= 0)
-        {
-            return "Rent must be greater than zero.";
-        }
-
         await using var db = await DbFactory.CreateDbContextAsync();
         var others = await db.Leases.AsNoTracking().Include(l => l.Tenants)
             .Where(l => l.UnitId == lease!.UnitId && l.Id != Id)
