@@ -29,7 +29,7 @@ public sealed class TaxReportsTests : IDisposable
         DbSeeder.SeedAsync(db).GetAwaiter().GetResult();
         var taylor = db.Properties.Single(p => p.Name.Contains("Taylor"));
         var plumber = new Vendor { Name = "Ace Plumbing", Trade = "Plumber" };
-        var painter = new Vendor { Name = "Leo", Trade = "Handyman" };
+        var painter = new Vendor { Name = "Leo", Trade = "Handyman", HasW9 = true };
         var store = new Vendor { Name = "Home Depot", Exempt1099 = true };
         var lender = new Vendor { Name = "Rocket Mortgage" };
         Expense E(Vendor v, int month, decimal amount, ExpenseCategory category, PaymentMethod? paid = PaymentMethod.Zelle, int year = 2026) =>
@@ -41,7 +41,7 @@ public sealed class TaxReportsTests : IDisposable
             E(painter, 5, 700m, ExpenseCategory.CleaningAndMaintenance, year: 2025),
             E(store, 4, 3000m, ExpenseCategory.Supplies),
             E(lender, 1, 12000m, ExpenseCategory.MortgageInterest), E(lender, 1, 6000m, ExpenseCategory.MortgagePrincipal));
-        db.BusinessDocuments.Add(new BusinessDocument { Kind = BusinessDocumentKind.TaxForm, Description = "W-9 Ace Plumbing", FileName = "w9.pdf", StorageKey = "x" });
+        db.BusinessDocuments.Add(new BusinessDocument { Kind = BusinessDocumentKind.TaxForm, Description = "1099-NEC", FileName = "Ace Plumbing 1099.pdf", StorageKey = "x" });
         db.SaveChanges();
     }
 
@@ -67,9 +67,9 @@ public sealed class TaxReportsTests : IDisposable
         var rows = await report.GetAsync(2026);
 
         var ace = rows.Single(r => r.Vendor.Name == "Ace Plumbing");
-        Assert.Equal((2400m, 400m, true, true), (ace.Reportable, ace.PaidByCard, ace.Needs1099, ace.HasW9));
+        Assert.Equal((2400m, 400m, true, false), (ace.Reportable, ace.PaidByCard, ace.Needs1099, ace.HasW9));
         var leo = rows.Single(r => r.Vendor.Name == "Leo");
-        Assert.Equal((1800m, false, false), (leo.Reportable, leo.Needs1099, leo.HasW9));
+        Assert.Equal((1800m, false, true), (leo.Reportable, leo.Needs1099, leo.HasW9));
         Assert.False(rows.Single(r => r.Vendor.Name == "Home Depot").Needs1099);
         var lender = rows.Single(r => r.Vendor.Name == "Rocket Mortgage");
         Assert.Equal((0m, 18000m, false), (lender.Reportable, lender.NotForServices, lender.Needs1099));
@@ -93,7 +93,7 @@ public sealed class TaxReportsTests : IDisposable
 
         var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(5, lines.Length);
-        Assert.StartsWith("Ace Plumbing,Plumber,,,2400.00,400.00,0.00,3,Yes,Yes,No", lines[1]);
+        Assert.StartsWith("Ace Plumbing,Plumber,,,2400.00,400.00,0.00,3,Yes,No,No", lines[1]);
         Assert.Contains("\"'=HYPERLINK(\"\"x\"\")\"", csv);
     }
 

@@ -498,7 +498,7 @@ The accountant packet includes the schedule as `Depreciation <year>.csv`.
 **Reports → 1099s** lists the vendors you paid in the year and who looks to need a **Form 1099-NEC**: paid at least the threshold for services ($600 for payments through 2025; $2,000 for payments made in 2026 and later, the default for those years; you can change it). Card payments are left out (the card company reports them), as are interest, insurance, taxes, utilities, and mortgage principal or escrow.
 
 - Tick **Exempt** for vendors that never get one: corporations, stores, utilities, lenders.
-- Tick **W-9** when you have their W-9. A 1099s/W-9s document on the Documents page that mentions the vendor's name counts too.
+- Tick **W-9** when you confirm you have that vendor's W-9. Uploading a tax form does not tick the box. If a box was previously ticked only because a document mentioned the vendor, it now needs your confirmation.
 - Vendors needing a 1099 without a W-9 are highlighted; ask for one before January. Forms are due to the vendors and the IRS by January 31.
 - **Download spreadsheet** gives the list with each vendor's phone and email.
 
