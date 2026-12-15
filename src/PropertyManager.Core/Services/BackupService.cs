@@ -97,7 +97,17 @@ public class BackupService(
             .OrderByDescending(c => c.Day)
             .ToList();
 
-    public bool HasBackupForToday => Folder is { } folder && File.Exists(CopyFor(folder, Today));
+    private static string CompletionMarker(string copy) => copy + ".complete";
+
+    public bool HasBackupForToday
+    {
+        get
+        {
+            if (Folder is not { } folder) return false;
+            var copy = CopyFor(folder, Today);
+            return File.Exists(copy) && File.Exists(CompletionMarker(copy));
+        }
+    }
 
     public BackupStatus Status()
     {
@@ -106,10 +116,11 @@ public class BackupService(
             return new BackupStatus(null, null, 0, 0);
         }
         var copies = Copies(folder);
+        var lastComplete = copies.Select(c => CompletionMarker(c.Path)).FirstOrDefault(File.Exists);
         var documents = Path.Combine(folder, "documents");
         return new BackupStatus(
             folder,
-            copies.Count == 0 ? null : new DateTimeOffset(File.GetLastWriteTimeUtc(copies[0].Path), TimeSpan.Zero),
+            lastComplete is null ? null : new DateTimeOffset(File.GetLastWriteTimeUtc(lastComplete), TimeSpan.Zero),
             copies.Count,
             Directory.Exists(documents) ? Directory.EnumerateFiles(documents).Count() : 0);
     }
@@ -154,9 +165,20 @@ public class BackupService(
         await gate.WaitAsync(ct);
         try
         {
-            var (copy, bytes) = await CopyDatabaseAsync(folder, ct);
-            var (copied, total) = storage is LocalDocumentStorage local ? MirrorDocuments(local.RootPath, folder, ct) : (0, 0);
+            var day = Today;
+            Directory.CreateDirectory(DatabaseFolder(folder));
+            var copy = CopyFor(folder, day);
+            var marker = CompletionMarker(copy);
+            File.Delete(marker);
+            var bytes = await CopyDatabaseAsync(copy, ct);
+            if (storage is not LocalDocumentStorage local)
+            {
+                throw new InvalidOperationException("Backups need access to the local documents folder.");
+            }
+            var (copied, total) = MirrorDocuments(local.RootPath, folder, day, ct);
             Prune(folder);
+            ct.ThrowIfCancellationRequested();
+            File.WriteAllText(marker, "");
             return new BackupResult(copy, bytes, copied, total);
         }
         finally
@@ -166,11 +188,9 @@ public class BackupService(
     }
 
     /// <summary>A consistent copy of the live database (SQLite's online backup), zipped.</summary>
-    private async Task<(string Path, long Bytes)> CopyDatabaseAsync(string folder, CancellationToken ct)
+    private async Task<long> CopyDatabaseAsync(string target, CancellationToken ct)
     {
-        Directory.CreateDirectory(DatabaseFolder(folder));
         var snapshot = Path.Combine(Path.GetTempPath(), $"pm-backup-{Guid.NewGuid():N}.db");
-        var target = CopyFor(folder, Today);
         var partial = target + ".partial";
         try
         {
@@ -192,7 +212,7 @@ public class BackupService(
             }
             // Only a finished copy ever has the real name.
             File.Move(partial, target, overwrite: true);
-            return (target, new FileInfo(target).Length);
+            return new FileInfo(target).Length;
         }
         finally
         {
@@ -205,7 +225,7 @@ public class BackupService(
     /// Copies files that aren't in the backup yet. Files no longer in the app are moved to documents-removed/&lt;today&gt;
     /// rather than deleted, so a mistaken delete can still be recovered for a while.
     /// </summary>
-    private (int Copied, int Total) MirrorDocuments(string source, string folder, CancellationToken ct)
+    private static (int Copied, int Total) MirrorDocuments(string source, string folder, DateOnly day, CancellationToken ct)
     {
         var mirror = Path.Combine(folder, "documents");
         Directory.CreateDirectory(mirror);
@@ -218,14 +238,23 @@ public class BackupService(
             var to = Path.Combine(mirror, name);
             if (!File.Exists(to) || new FileInfo(to).Length != new FileInfo(from).Length)
             {
-                File.Copy(from, to, overwrite: true);
+                var partial = Path.Combine(DatabaseFolder(folder), "propertymanager-document.partial");
+                try
+                {
+                    File.Copy(from, partial, overwrite: true);
+                    File.Move(partial, to, overwrite: true);
+                }
+                finally
+                {
+                    File.Delete(partial);
+                }
                 copied++;
             }
         }
         var removed = Directory.EnumerateFiles(mirror).Where(p => !names.Contains(Path.GetFileName(p))).ToList();
         if (removed.Count > 0)
         {
-            var bin = Path.Combine(folder, "documents-removed", Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var bin = Path.Combine(folder, "documents-removed", day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(bin);
             foreach (var path in removed)
             {
@@ -241,6 +270,7 @@ public class BackupService(
         var oldest = Today.AddDays(-Math.Max(1, options.CurrentValue.KeepDays));
         foreach (var (day, path) in Copies(folder).Skip(3).Where(c => c.Day < oldest))
         {
+            File.Delete(CompletionMarker(path));
             File.Delete(path);
         }
         var removed = Path.Combine(folder, "documents-removed");

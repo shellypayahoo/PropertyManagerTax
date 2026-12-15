@@ -271,7 +271,7 @@
                     }
                     else
                     {
-                        <span>No backup yet in @backup.Folder. The first one runs within the hour.</span>
+                        <span>No completed backup confirmed in @backup.Folder. The app checks again within the hour.</span>
                     }
                 </span>
                 <button class="btn btn-sm btn-outline-primary" disabled="@backingUp" @onclick="BackUpNowAsync">@(backingUp ? "Backing up…" : "Back up now")</button>

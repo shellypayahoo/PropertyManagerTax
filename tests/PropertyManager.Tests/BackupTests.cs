@@ -77,6 +77,29 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public async Task Interrupted_document_backup_is_retried_even_after_restart_and_a_previous_same_day_success()
+    {
+        var first = await service.RunAsync();
+        var key = await SaveAsync("new lease", "lease.pdf");
+        var mirror = Path.Combine(backupFolder, "documents");
+        Directory.Delete(mirror);
+        File.WriteAllText(mirror, "not a directory");
+
+        await Assert.ThrowsAsync<IOException>(() => service.RunAsync());
+
+        var restarted = new BackupService(dbFactory, storage, new StaticOptions(settings), new FixedTime(Now));
+        Assert.True(File.Exists(first.DatabaseCopy));
+        Assert.False(restarted.HasBackupForToday);
+        Assert.Null(restarted.Status().LastBackupAt);
+
+        File.Delete(mirror);
+        await restarted.RunAsync();
+        Assert.Equal("new lease", File.ReadAllText(Path.Combine(mirror, key)));
+        Assert.True(restarted.HasBackupForToday);
+        Assert.NotNull(restarted.Status().LastBackupAt);
+    }
+
+    [Fact]
     public async Task A_file_deleted_in_the_app_is_kept_aside_for_a_while()
     {
         var key = await SaveAsync("receipt", "receipt.pdf");
@@ -105,7 +128,7 @@ public sealed class BackupTests : IDisposable
 
         // Keep 7 days: Nov 11 (new) and Nov 9 are recent; Nov 1 stays as one of the newest three.
         Assert.Equal(["propertymanager-2026-11-01.zip", "propertymanager-2026-11-09.zip", "propertymanager-2026-11-11.zip"],
-            Directory.EnumerateFiles(database).Select(Path.GetFileName).Order());
+            Directory.EnumerateFiles(database, "*.zip").Select(Path.GetFileName).Order());
         Assert.Equal(["2026-11-09"], Directory.EnumerateDirectories(Path.Combine(backupFolder, "documents-removed")).Select(Path.GetFileName));
     }
 
