@@ -414,6 +414,8 @@ Each form lets you change the title, date, time, length, place, notes, and remin
 
 The **Ask** page can also look up your synced appointments ("what's on my calendar next week?", "when is the dishwasher delivery?"). Appointments go only into calendars you've chosen above. The app never changes or deletes appointments in Outlook.
 
+**Rescheduling a technician:** On **Maintenance**, edit **Scheduled for** and save. If the linked visit still has a different date, select **Check linked Outlook visit**, then **Open this visit in Outlook**. Move the existing visit and save it in Outlook. Back on Maintenance, select **Check Outlook date again**. Upcoming appointments now uses the confirmed date and time, provided the visit falls within its display window. If no appointment is linked, use **Add to calendar** or link the existing visit instead of creating a duplicate.
+
 Calendar access uses the **Calendars.Read** permission, and adding appointments uses **Calendars.ReadWrite**. If you signed in before these were added, the page asks you to sign in again once (email and calendar syncing keep working until you do). You can also add those Microsoft Graph delegated permissions under the app registration's API permissions, though personal accounts are asked for them at sign-in either way.
 
 ## Ask (AI assistant)

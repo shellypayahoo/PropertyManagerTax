@@ -121,6 +121,22 @@ public class GraphMailSource(HttpClient http, IMailTokenProvider tokens) : IMail
         return events;
     }
 
+    public async Task<(CalendarItem Event, Uri Link)> GetVisitAsync(string calendarId, string eventId, CancellationToken ct = default)
+    {
+        var url = $"{BaseUrl}calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}"
+            + "?$select=id,subject,location,bodyPreview,start,end,isAllDay,isCancelled,originalStartTimeZone,webLink";
+        using var json = await GetJsonAsync(url, ct);
+        var e = json.RootElement;
+        var item = ToCalendarItem(e);
+        if (item.IsCancelled)
+            throw new InvalidOperationException("This Outlook appointment was cancelled. Refresh your calendar before scheduling another visit.");
+        if (!e.TryGetProperty("webLink", out var link) || !Uri.TryCreate(link.GetString(), UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0
+            || uri.Host is not ("outlook.live.com" or "outlook.office.com" or "outlook.office365.com" or "outlook.cloud.microsoft"))
+            throw new InvalidOperationException("Outlook didn't supply a usable appointment link. Open your calendar directly.");
+        return (item, uri);
+    }
+
     public async Task<CalendarItem> CreateEventAsync(string calendarId, NewCalendarItem item, CancellationToken ct = default)
     {
         static object Time(DateTime t, string zone) => new { dateTime = t.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), timeZone = zone };
