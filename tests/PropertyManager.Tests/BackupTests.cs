@@ -113,6 +113,67 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_test_uses_selected_snapshot_and_backup_files_not_live_records()
+    {
+        var receipt = await SaveAsync("invoice", "plumber.pdf");
+        var lease = await SaveAsync("lease", "signed.pdf");
+        await using (var db = dbFactory.CreateDbContext())
+        {
+            db.ExpenseReceipts.Add(new() { Expense = new(), FileName = "plumber.pdf", StorageKey = receipt, SizeBytes = 7 });
+            db.LeaseDocuments.Add(new()
+            {
+                Lease = new() { Unit = new() { Property = new() { Name = "Test property" } } },
+                FileName = "signed.pdf", StorageKey = lease, SizeBytes = 5,
+            });
+            await db.SaveChangesAsync();
+        }
+        var backup = await service.RunAsync();
+        var older = new DateOnly(2026, 11, 10);
+        var oldZip = Path.Combine(Path.GetDirectoryName(backup.DatabaseCopy)!, "propertymanager-2026-11-10.zip");
+        File.Copy(backup.DatabaseCopy, oldZip);
+        await using (var db = dbFactory.CreateDbContext())
+        {
+            await db.ExpenseReceipts.ExecuteDeleteAsync();
+            await db.LeaseDocuments.ExecuteDeleteAsync();
+        }
+        await service.RunAsync();
+        Assert.Equal(0, (await service.TestAsync(new(2026, 11, 11))).Checked);
+        var good = await service.TestAsync(older);
+        Assert.Equal(2, good.Checked);
+        Assert.Empty(good.Problems);
+        Assert.Empty(good.Recoverable);
+
+        var mirror = Path.Combine(backupFolder, "documents");
+        File.WriteAllText(Path.Combine(mirror, receipt), "x");
+        var bin = Directory.CreateDirectory(Path.Combine(backupFolder, "documents-removed", "2026-11-11"));
+        File.Move(Path.Combine(mirror, lease), Path.Combine(bin.FullName, lease));
+        var checkedBackup = await service.TestAsync(older);
+        Assert.Contains("plumber.pdf", Assert.Single(checkedBackup.Problems));
+        Assert.Contains(lease, Assert.Single(checkedBackup.Recoverable));
+        File.Delete(Path.Combine(mirror, receipt));
+        Assert.Contains("plumber.pdf", Assert.Single((await service.TestAsync(older)).Problems));
+        Assert.True(File.Exists(Path.Combine(storage.RootPath, receipt)));
+        Assert.False(File.Exists(Path.Combine(mirror, lease)));
+        await using var live = dbFactory.CreateDbContext();
+        Assert.Empty(await live.LeaseDocuments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Restore_test_rejects_a_zip_without_the_database_and_a_corrupt_database()
+    {
+        var result = await service.RunAsync();
+        File.Delete(result.DatabaseCopy);
+        using (var archive = ZipFile.Open(result.DatabaseCopy, ZipArchiveMode.Create))
+            archive.CreateEntry("other-file");
+        var day = new DateOnly(2026, 11, 11);
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.TestAsync(day));
+        using (var archive = ZipFile.Open(result.DatabaseCopy, ZipArchiveMode.Update))
+        using (var writer = new StreamWriter(archive.CreateEntry("propertymanager.db").Open()))
+            writer.Write("not a database");
+        await Assert.ThrowsAsync<SqliteException>(() => service.TestAsync(day));
+    }
+
+    [Fact]
     public async Task Old_copies_are_removed_but_never_the_newest_three()
     {
         var database = Path.Combine(backupFolder, "database");

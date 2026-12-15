@@ -10,9 +10,10 @@ using PropertyManager.Core.Storage;
 namespace PropertyManager.Core.Services;
 
 /// <summary>Where backups go, when the last one was made, and how much is in the backup folder.</summary>
-public record BackupStatus(string? Folder, DateTimeOffset? LastBackupAt, int DatabaseCopies, int Documents)
+public record BackupStatus(string? Folder, DateTimeOffset? LastBackupAt, IReadOnlyList<DateOnly> Days, int Documents)
 {
     public bool IsOn => Folder is not null;
+    public int DatabaseCopies => Days.Count;
 }
 
 /// <summary>What one backup wrote.</summary>
@@ -113,7 +114,7 @@ public class BackupService(
     {
         if (Folder is not { } folder)
         {
-            return new BackupStatus(null, null, 0, 0);
+            return new BackupStatus(null, null, [], 0);
         }
         var copies = Copies(folder);
         var lastComplete = copies.Select(c => CompletionMarker(c.Path)).FirstOrDefault(File.Exists);
@@ -121,8 +122,23 @@ public class BackupService(
         return new BackupStatus(
             folder,
             lastComplete is null ? null : new DateTimeOffset(File.GetLastWriteTimeUtc(lastComplete), TimeSpan.Zero),
-            copies.Count,
+            copies.Select(c => c.Day).ToList(),
             Directory.Exists(documents) ? Directory.EnumerateFiles(documents).Count() : 0);
+    }
+
+    /// <summary>Tries restoring a selected daily copy without accessing the live database or document store.</summary>
+    public async Task<BackupTestResult> TestAsync(DateOnly day, CancellationToken ct = default)
+    {
+        var folder = Folder ?? throw new InvalidOperationException("Choose a backup folder in Settings first.");
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await BackupRestoreTest.RunAsync(folder, CopyFor(folder, day), ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>Checks the folder can be used. Returns what's wrong, or null.</summary>
