@@ -161,6 +161,15 @@
                                         <CategoryOptions />
                                     </select>
                                 </div>
+                                <label class="small mt-1">Paid with
+                                    <select class="form-select form-select-sm" @bind="r.PaidWith">
+                                        <option value="">Not sure yet</option>
+                                        @foreach (var m in Enum.GetValues<PaymentMethod>())
+                                        {
+                                            <option value="@m">@(m == PaymentMethod.Card ? "Debit or credit card" : m == PaymentMethod.BankTransfer ? "Bank transfer" : m.ToString())</option>
+                                        }
+                                    </select>
+                                </label>
                             }
                             else if (r.Kind == TransactionKind.RentPayment)
                             {

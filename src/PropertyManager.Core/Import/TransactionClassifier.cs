@@ -17,6 +17,7 @@ public class ImportRow(BankRow row)
 
     public int? UnitId { get; set; }
     public ExpenseCategory Category { get; set; } = ExpenseCategory.Other;
+    public PaymentMethod? PaidWith { get; set; } = row.SuggestedMethod;
     public int? VendorId { get; set; }
     public int? LeaseId { get; set; }
 

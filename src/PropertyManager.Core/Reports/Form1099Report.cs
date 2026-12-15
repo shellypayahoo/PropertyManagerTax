@@ -9,9 +9,11 @@ namespace PropertyManager.Core.Reports;
 /// <param name="PaidByCard">Card payments, which the card company reports instead.</param>
 /// <param name="NotForServices">Interest, insurance, taxes, utilities, and the like, which don't go on a 1099-NEC.</param>
 public record Vendor1099(
-    Vendor Vendor, decimal Reportable, decimal PaidByCard, decimal NotForServices, int Payments, bool Needs1099)
+    Vendor Vendor, decimal Reportable, decimal PaidByCard, decimal NotForServices, int Payments, bool Needs1099,
+    int UnconfirmedPayments, decimal UnconfirmedAmount)
 {
     public bool HasW9 => Vendor.HasW9;
+    public bool ReviewMethods => !Vendor.Exempt1099 && UnconfirmedPayments > 0;
 }
 
 /// <summary>
@@ -44,14 +46,15 @@ public class Form1099Report(IDbContextFactory<PropertyManagerDbContext> dbFactor
             {
                 var vendor = g.First().Vendor!;
                 var services = g.Where(e => CountsToward1099(e.Category)).ToList();
-                var reportable = services.Where(e => e.PaidWith != PaymentMethod.Card).Sum(e => e.Amount);
+                var unconfirmed = services.Where(e => e.PaidWith is null or PaymentMethod.Other).ToList();
+                var reportable = services.Where(e => e.PaidWith is PaymentMethod.BankTransfer or PaymentMethod.Zelle or PaymentMethod.Cash or PaymentMethod.Check).Sum(e => e.Amount);
                 return new Vendor1099(
                     vendor,
                     reportable,
                     services.Where(e => e.PaidWith == PaymentMethod.Card).Sum(e => e.Amount),
                     g.Where(e => !CountsToward1099(e.Category)).Sum(e => e.Amount),
                     g.Count(),
-                    !vendor.Exempt1099 && reportable >= limit);
+                    !vendor.Exempt1099 && reportable >= limit, unconfirmed.Count, unconfirmed.Sum(e => e.Amount));
             })
             .OrderByDescending(v => v.Needs1099).ThenByDescending(v => v.Reportable).ThenBy(v => v.Vendor.Name)
             .ToList();
@@ -63,9 +66,9 @@ public class Form1099Report(IDbContextFactory<PropertyManagerDbContext> dbFactor
         return Csv.File(
         [
             Csv.Line("Vendor", "Trade", "Phone", "Email", "Counts toward 1099", "Paid by card (not reported)", "Not for services (not reported)",
-                "Payments", "Needs 1099-NEC", "W-9 on file", "Marked exempt"),
+                "Payments", "Needs 1099-NEC", "W-9 on file", "Marked exempt", "Payments with unconfirmed method", "Amount with unconfirmed method"),
             .. rows.Select(r => Csv.Line(r.Vendor.Name, r.Vendor.Trade, r.Vendor.Phone, r.Vendor.Email, r.Reportable, r.PaidByCard, r.NotForServices,
-                r.Payments, r.Needs1099, r.HasW9, r.Vendor.Exempt1099)),
+                r.Payments, r.ReviewMethods ? "Review payment methods" : r.Needs1099 ? "Yes" : "No", r.HasW9, r.Vendor.Exempt1099, r.UnconfirmedPayments, r.UnconfirmedAmount)),
         ]);
     }
 }

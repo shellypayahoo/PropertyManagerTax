@@ -287,7 +287,7 @@ The files are stored with the other documents (see [Lease documents](#lease-docu
 Every row is reviewed before it is saved, and each is recorded as one of:
 
 - **Rent received**: deposits whose description contains a tenant's first and last name (as Zelle descriptions do) are matched to that tenant's lease.
-- **Expense**: assigned to a property (and optionally a unit), or to **All properties (shared)**, and a Schedule E category.
+- **Expense**: assigned to a property (and optionally a unit), or to **All properties (shared)**, and a Schedule E category. Check **Paid with**: choose **Debit or credit card** for card purchases. The app suggests a method when it recognizes the statement's transaction type; otherwise it leaves **Not sure yet**.
 - **Transfer**: money moved between your own accounts, such as Zelle rent swept into the business account. Skipped, so rent isn't counted twice.
 - **Ignore**: anything unrelated to the rentals.
 
@@ -501,6 +501,7 @@ The accountant packet includes the schedule as `Depreciation <year>.csv`.
 - Tick **W-9** when you confirm you have that vendor's W-9. Uploading a tax form does not tick the box. If a box was previously ticked only because a document mentioned the vendor, it now needs your confirmation.
 - Vendors needing a 1099 without a W-9 are highlighted; ask for one before January. Forms are due to the vendors and the IRS by January 31.
 - **Download spreadsheet** gives the list with each vendor's phone and email.
+- Service payments with no payment method or with **Other** are listed separately from confirmed 1099 totals. Open the vendor's expenses to review them before using the spreadsheet. Older bank imports recorded expenses as **BankTransfer**; check those entries against the statement and change card purchases to **Card**. Existing expenses are not reclassified automatically.
 
 It's a bookkeeping aid, not tax advice; confirm the list with your tax preparer (attorneys, for example, get a 1099 even as a corporation).
 

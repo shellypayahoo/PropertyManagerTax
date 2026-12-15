@@ -9,6 +9,7 @@
     services, not counting card payments (the card company reports those) or interest, insurance, taxes, and utilities.
     Tick <strong>Exempt</strong> for corporations, stores, and utilities, which don't get one.
     Tick <strong>W-9</strong> only after you confirm you have that vendor's W-9. Uploading a file on the <a href="documents">Documents</a> page does not tick the box.
+    Older bank imports marked every expense as a bank transfer. Check those entries against your statements before using the totals.
 </p>
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <label for="threshold" class="mb-0">Threshold</label>
@@ -22,7 +23,11 @@
 
 @if (rows is not null)
 {
-    var needed = rows.Where(r => r.Needs1099).ToList();
+    var needed = rows.Where(r => r.Needs1099 && !r.ReviewMethods).ToList();
+    @if (rows.Any(r => r.ReviewMethods))
+    {
+        <p class="alert alert-warning">Some service payments have no clear payment method and are left out of the totals. Before using the spreadsheet, open each vendor marked “Review payment methods” and check how those expenses were paid.</p>
+    }
     @if (needed.Count > 0)
     {
         <div class="alert @(needed.Any(r => !r.HasW9) ? "alert-warning" : "alert-success") py-2" style="max-width: 56rem">
@@ -60,6 +65,7 @@
                         <td class="text-end text-muted">@(r.NotForServices == 0 ? "" : r.NotForServices.ToString("C"))</td>
                         <td>
                             @if (r.Vendor.Exempt1099) { <span class="text-muted">Exempt</span> }
+                            else if (r.ReviewMethods) { <span class="text-warning-emphasis">Review payment methods (@r.UnconfirmedPayments totaling @r.UnconfirmedAmount.ToString("C"))</span> }
                             else if (r.Needs1099) { <span class="badge text-bg-primary">Needed</span> }
                             else { <span class="text-muted small">Under threshold</span> }
                         </td>
