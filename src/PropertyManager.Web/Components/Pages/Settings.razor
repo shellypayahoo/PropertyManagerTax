@@ -278,6 +278,10 @@
             </div>
             @if (backupResult is not null) { <div class="alert alert-success py-1 px-2 small mt-2 mb-0">@backupResult</div> }
             @if (BackupAgent.LastFailed) { <div class="alert alert-warning py-1 px-2 small mt-2 mb-0">The last automatic backup didn't work. @BackupAgent.LastResult</div> }
+            @if (backup.Days.Count > 0)
+            {
+                <TestBackup @key="backup.Folder" Days="backup.Days" />
+            }
         }
     </div>
 </div>

@@ -216,6 +216,8 @@ Everything the app keeps is on one computer: the database, and the documents fol
 - **Not included:** API keys and the Microsoft sign-in (they live in user secrets and the Keychain, not in the app's data). Keep your keys somewhere safe separately.
 - **If something's wrong:** the Dashboard warns when no backup folder is set or the last backup is more than two days old, and Settings shows why an automatic backup failed.
 
+**Test this backup:** In **Settings → Backups**, choose a date and click **Test this backup**. The app opens a temporary, read-only copy of that day's database, checks its SQLite integrity, then checks every original expense receipt and lease file it references against the backup folders. It lists missing or wrong-size files and identifies files available only in `documents-removed/` that you'd need to copy back for that date. The test doesn't change your records or backups, compare document contents, or verify other kinds of attachments.
+
 **Restoring** (after a disk failure, or to move to a new computer):
 
 1. Install the app as usual and stop it (`scripts/mac/autostart.sh stop`, or Ctrl+C).

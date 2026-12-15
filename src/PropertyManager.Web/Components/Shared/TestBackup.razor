@@ -1,0 +1,72 @@
+@inject BackupService Backups
+@* Check a selected backup without restoring anything over the owner's records. *@
+
+<div class="mt-3">
+    <label for="backup-test-day" class="form-label">Test a saved backup</label>
+    <div class="d-flex gap-2">
+        <select id="backup-test-day" class="form-select form-select-sm w-auto" disabled="@testing" @bind="dayNumber" @bind:after="ClearResult">
+            @foreach (var day in Days)
+            {
+                <option value="@day.DayNumber">@day.ToString("MMM d, yyyy")</option>
+            }
+        </select>
+        <button type="button" class="btn btn-sm btn-outline-primary" disabled="@testing" @onclick="RunAsync">@(testing ? "Testing..." : "Test this backup")</button>
+    </div>
+    <p class="small text-muted">Opens a temporary database copy and checks that its receipts and lease files are present and the expected size. Nothing is replaced.</p>
+    <FormError Message="@error" />
+    @if (result is { } r)
+    {
+        <div role="status" class="alert @(r.Problems.Count + r.Recoverable.Count == 0 ? "alert-success" : "alert-warning")">
+            Database check passed. Checked @r.Checked receipt and lease file(s).
+            @if (r.Problems.Count + r.Recoverable.Count == 0)
+            {
+                <span>No files missing or the wrong size.</span>
+            }
+            @if (r.Problems.Count > 0)
+            {
+                <p class="mb-0">This backup cannot fully restore the following:</p>
+                <ul>@foreach (var item in r.Problems) { <li>@item</li> }</ul>
+            }
+            @if (r.Recoverable.Count > 0)
+            {
+                <p class="mb-0">To restore this date, also copy these files from the locations shown into the restored documents folder:</p>
+                <ul>@foreach (var item in r.Recoverable) { <li>@item</li> }</ul>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Days { get; set; } = [];
+    private int dayNumber;
+    private bool testing;
+    private BackupTestResult? result;
+    private string? error;
+
+    protected override void OnParametersSet()
+    {
+        if (!Days.Any(d => d.DayNumber == dayNumber))
+        {
+            dayNumber = Days[0].DayNumber;
+            ClearResult();
+        }
+    }
+
+    private void ClearResult() { result = null; error = null; }
+
+    private async Task RunAsync()
+    {
+        if (testing) return;
+        testing = true;
+        ClearResult();
+        try
+        {
+            result = await Backups.TestAsync(DateOnly.FromDayNumber(dayNumber));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            error = $"Could not verify this backup: {ex.Message}";
+        }
+        finally { testing = false; }
+    }
+}
