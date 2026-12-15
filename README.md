@@ -4,7 +4,7 @@ Property management code that generates tax reports and keeps track of expenses 
 
 A Blazor (ASP.NET Core, .NET 10) app for managing rental properties: units, tenants, leases, rent payments, expenses, maintenance requests, vendors, bank imports, and an annual profit and loss report laid out by IRS Schedule E line.
 
-Data is stored in a local SQLite file (`src/PropertyManager.Web/propertymanager.db`) with EF Core. On first run the database is created and a setup guide asks for the business name, the properties and units, and which optional parts to set up (see **First-run setup and Settings**).
+The app and its records live on one computer you choose. On first run, a setup guide asks for the business name, properties, units, and optional features.
 
 ## Install (for owners)
 
@@ -13,9 +13,56 @@ Download the installer from the [releases page](https://github.com/shellypayahoo
 - **Windows PC:** [docs/install-windows.md](docs/install-windows.md)
 - **Mac:** [docs/install-mac.md](docs/install-mac.md)
 
-After installing, the app opens in the browser with a setup guide (see **First-run setup and Settings**). The sections below are for running the app from source, as a developer.
+After installing, the app opens in your browser. Neither desktop installer requires a separate .NET installation.
 
 **Publishing a new version:** on github.com, open the repository's **Actions** tab, choose **Installers** on the left, click **Run workflow**, type the version (e.g. `1.0.0`), and click the green **Run workflow** button. (Or from a terminal with push access: `git tag v1.0.0 && git push origin v1.0.0`.) GitHub builds the Windows installer and the Mac disk images (`.github/workflows/installers.yml`), checks each installed app starts, and publishes them as a release. The builds also run, without publishing, whenever packaging files change, and can be started by hand from the **Actions** tab.
+
+## Recent features and fixes
+
+| Where to go | What's changed |
+|---|---|
+| [Leases → Change rent from a month](#tracking-rent) | Set a new rate without making earlier paid months look short. Nothing increases automatically; correcting a mistaken rate is a separate action. |
+| [Import → Reconcile a monthly bank statement](#importing-financial-information) | Check off entries against the statement, see the unexplained difference, and save a draft. Close the month when every entry matches and the difference is zero. |
+| [Import → Paid with](#importing-financial-information) | Review how each expense was paid instead of treating every bank row as a transfer. Card payments stay out of 1099 totals; unclear methods are flagged. Earlier imports are not rewritten. |
+| [Reports → 1099s](#1099s) | A W-9 counts as on file only when you confirm it for that vendor. Uploading a 1099 with the vendor's name no longer clears the warning. |
+| [Settings → Backups](#backups) | A database ZIP alone no longer counts as a completed backup. If document copying fails, the app retries on its next hourly check, even after a restart. |
+| [Settings → Backups → Test this backup](#backups) | Test a selected day's database and check its original receipts and lease files for presence and expected size without replacing live records. |
+| [Maintenance → Check linked Outlook visit](#calendar) | If the saved repair date differs from the linked visit, open that exact appointment, move it **in Outlook**, then check again in Maintenance to refresh Upcoming appointments. |
+
+These changes are in the source on `main`. An already-installed copy needs an update that includes them.
+
+## Mac, Windows PC, or PC with iPad
+
+**Pick one desktop to run Property Manager.** A Mac and a Windows PC are alternatives, not two halves of the system. An iPad is an optional screen for the running app, not a second installation.
+
+```mermaid
+flowchart TB
+    subgraph mac["1 · Mac"]
+        MB["Safari or another browser"] -->|localhost:5220| MA["Property Manager on macOS"]
+        MS["Optional: Mac Messages and Contacts<br/>scan text recognition and HEIC previews"] -.-> MA
+        MA --> MD[("SQLite records and document files on Mac")]
+    end
+    subgraph win["2 · Windows PC"]
+        WB["Edge, Chrome, or another browser"] -->|localhost:5220| WA["Property Manager on Windows"]
+        WA --> WD[("SQLite records and document files on PC")]
+    end
+    subgraph tablet["3 · Add an iPad to the Windows setup"]
+        IP["Safari on iPad"] --> TS["Private Tailscale connection<br/>on iPad and PC"]
+    end
+    TS -->|"PC name, port 5220"| WA
+    MA -.-> EX["Optional on either host:<br/>Outlook via Microsoft Graph; Ask via AI provider"]
+    WA -.-> EX
+    MD -.-> BK["Optional backup destination:<br/>local folder or a cloud-synced folder"]
+    WD -.-> BK
+```
+
+| Setup | What you need |
+|---|---|
+| **Mac** | macOS 13 or newer, the installer for Apple silicon or Intel, and a browser. For automatic tenant text import, messages must be available in **Messages on the Mac**; grant Full Disk Access and select the contacts to import. [Mac setup](docs/install-mac.md) |
+| **Windows PC** | A 64-bit Windows 10 or 11 PC, the Windows installer, and a browser. No Mac, iPhone, or Microsoft account is required for the core rental records. Windows can store scans and HEIC originals, but the app's scan text recognition, HEIC preview generation, and Apple Messages import require a Mac. [PC setup](docs/install-windows.md) |
+| **Windows PC + iPad** | The same Windows setup, plus Safari on the iPad. Sign into Tailscale on both devices with the same account. On the PC enable **Settings → This computer → Let my phone reach it**, then **Restart now**. In iPad Safari open `http://<PC-name>:5220`, using the PC name from Tailscale, **not** `localhost`. Keep the PC awake with the app running. [Private connection steps](docs/install-windows.md#using-it-from-your-phone-optional) |
+
+There is no iPad-only host or offline iPad database. Using an iPad or pairing an iPhone with Windows Phone Link does not give Property Manager access to Apple Messages. A synced backup folder stores **copies**; don't put the live database there to share it between machines. For the internal components, see the [technical architecture](docs/architecture.md).
 
 ## Run on macOS
 
@@ -33,7 +80,7 @@ To work in an IDE, open `PropertyManager.slnx` in JetBrains Rider, or open the f
 
 ## Run on Windows
 
-Everything works on Windows except importing text messages, which needs the Mac's Messages app.
+The core rental workflows run on Windows. For platform-specific features, see [Mac, Windows PC, or PC with iPad](#mac-windows-pc-or-pc-with-ipad).
 
 1. Install the .NET 10 SDK and Git. In PowerShell:
 
