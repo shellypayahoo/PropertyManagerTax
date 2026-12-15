@@ -5,7 +5,7 @@ using PropertyManager.Core.Entities;
 namespace PropertyManager.Core.Import;
 
 /// <summary>One transaction from a bank or Zelle CSV export.</summary>
-public record BankRow(int LineNumber, DateOnly Date, string Description, decimal Amount, string Fingerprint);
+public record BankRow(int LineNumber, DateOnly Date, string Description, decimal Amount, string Fingerprint, PaymentMethod? SuggestedMethod = null);
 
 /// <summary>The transactions read from a bank CSV, the columns used, and any lines that couldn't be read.</summary>
 public record BankCsvResult(IReadOnlyList<string> Headers, IReadOnlyList<BankRow> Rows, IReadOnlyList<string> Errors);
@@ -124,6 +124,8 @@ public static class BankCsvReader
         var debitIndex = Index(mapping.DebitColumn);
         var creditIndex = Index(mapping.CreditColumn);
         var directionIndex = Index(mapping.DirectionColumn);
+        var typeIndex = Index("Transaction Type");
+        if (typeIndex < 0) typeIndex = Index("Type");
         if (mapping.DirectionColumn is not null && directionIndex < 0)
         {
             return new BankCsvResult(headers, result, ["This file's columns don't match the saved layout for this account. Choose the columns again."]);
@@ -195,7 +197,15 @@ public static class BankCsvReader
             var key = $"{date:yyyy-MM-dd}|{amount.Value:0.00}|{description.ToUpperInvariant()}";
             var occurrence = occurrences[key] = occurrences.GetValueOrDefault(key) + 1;
 
-            result.Add(new BankRow(line, date, description, amount.Value, Fingerprint($"{key}|{occurrence}")));
+            PaymentMethod? method = Cell(typeIndex).Trim().ToUpperInvariant().Replace('_', ' ') switch
+            {
+                "DEBIT CARD" or "CREDIT CARD" or "CARD PURCHASE" => PaymentMethod.Card,
+                "ACH DEBIT" or "ACH CREDIT" => PaymentMethod.BankTransfer,
+                "CHECK" => PaymentMethod.Check,
+                "ZELLE" => PaymentMethod.Zelle,
+                _ => null,
+            };
+            result.Add(new BankRow(line, date, description, amount.Value, Fingerprint($"{key}|{occurrence}"), method));
         }
 
         return new BankCsvResult(headers, result, errors);

@@ -105,7 +105,7 @@ public class ImportService(IDbContextFactory<PropertyManagerDbContext> dbFactory
                     // Money out is negative in the bank file; a refund (money in) becomes a negative expense.
                     Amount = -item.Row.Amount,
                     Description = item.Row.Description,
-                    PaidWith = PaymentMethod.BankTransfer,
+                    PaidWith = item.PaidWith,
                     Notes = $"Imported from {account.Name}",
                 };
             }

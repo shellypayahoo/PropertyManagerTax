@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PropertyManager.Core.Data;
 using PropertyManager.Core.Entities;
 using PropertyManager.Core.Import;
+using PropertyManager.Core.Reports;
 
 namespace PropertyManager.Tests;
 
@@ -101,6 +102,7 @@ public sealed class ImportServiceTests : IDisposable
         Assert.Equal(TransactionKind.Ignored, rows[2].Kind);
         Assert.StartsWith("Possible duplicate", rows[2].Reason);
         Assert.Equal(TransactionKind.Expense, rows[3].Kind);
+        Assert.Equal(PaymentMethod.Card, rows[3].PaidWith);
         Assert.Equal("Choose a property.", rows[3].Problem);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CommitAsync(account, rows));
@@ -113,6 +115,38 @@ public sealed class ImportServiceTests : IDisposable
         var homeDepot = await db.Expenses.SingleAsync(e => e.Description == "HOME DEPOT #2501");
         Assert.Equal(125.40m, homeDepot.Amount);
         Assert.Equal(ExpenseCategory.Supplies, homeDepot.Category);
+        Assert.Equal(PaymentMethod.Card, homeDepot.PaidWith);
+    }
+
+    [Fact]
+    public async Task Vendor1099_uses_reviewed_methods_and_flags_unconfirmed_service_payments()
+    {
+        await using var db = dbFactory.CreateDbContext();
+        var vendor = db.Vendors.Add(new Vendor { Name = "Test Electrician" }).Entity;
+        await db.SaveChangesAsync();
+        var account = new BankAccount { Name = "Checking" };
+        var rows = await PrepareAsync(account, """
+            Date,Description,Amount,Type
+            03/01/2026,Test Electrician visit,-2200,ACH_DEBIT
+            03/02/2026,Test Electrician repair,-1700,ACH_DEBIT
+            03/03/2026,Test Electrician work,-500,DEBIT
+            """);
+        foreach (var row in rows)
+        {
+            row.Shared = true;
+            row.Category = ExpenseCategory.Repairs;
+        }
+        Assert.Equal(PaymentMethod.BankTransfer, rows[0].PaidWith);
+        rows[0].PaidWith = PaymentMethod.Card;
+        Assert.Null(rows[2].PaidWith);
+        await service.CommitAsync(account, rows);
+
+        var report = new Form1099Report(dbFactory);
+        var result = (await report.GetAsync(2026)).Single(r => r.Vendor.Id == vendor.Id);
+        Assert.Equal((1700m, 2200m, 500m), (result.Reportable, result.PaidByCard, result.UnconfirmedAmount));
+        Assert.False(result.Needs1099);
+        Assert.True(result.ReviewMethods);
+        Assert.Contains("Review payment methods", System.Text.Encoding.UTF8.GetString(await report.CsvAsync(2026)));
     }
 
     [Fact]
