@@ -25,7 +25,7 @@
                 <td><a href="leases/@l.Id">@l.TenantNames</a></td>
                 <td>@l.StartDate.ToString("d")</td>
                 <td>@(l.EndDate?.ToString("d") ?? "Month-to-month")</td>
-                <td class="text-end">@l.MonthlyRent.ToString("C0")</td>
+                <td class="text-end">@l.RentFor(today).ToString("C0")</td>
                 <td class="text-end">@l.SecurityDeposit.ToString("C0")</td>
                 <td class="text-end">@(l.Documents.Count == 0 ? "" : l.Documents.Count.ToString())</td>
                 <td>

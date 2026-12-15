@@ -342,6 +342,8 @@ To fix a payment, click **Edit** next to it to change the date, amount, method, 
 
 A lease's page shows the same thing month by month for a year. Rent isn't prorated: the full monthly rent is due for every month a lease covers.
 
+On the lease page, choose **Change rent from a month** for an increase or decrease. The new amount applies from that month until the next change; earlier balances and recorded payments stay the same. Use **Correct starting rent** or **Correct amount** only to fix a rate that was entered incorrectly. Existing leases keep their saved rent as the starting rate; the app cannot reconstruct changes made before rent history was available.
+
 ## Text messages
 
 The **Messages** page brings in text conversations from the Mac's Messages app (which includes your iPhone's texts when Messages in iCloud is on, and SMS when Text Message Forwarding is on).

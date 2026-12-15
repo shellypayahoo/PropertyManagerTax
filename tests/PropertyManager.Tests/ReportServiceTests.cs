@@ -59,6 +59,7 @@ public sealed class ReportServiceTests : IDisposable
             var taylorA = await db.Units.SingleAsync(u => u.Property!.Name == "1354 Taylor St NW" && u.Label == "A");
             var tenant = new Tenant { FirstName = "Test", LastName = "Tenant" };
             var lease = new Lease { Unit = taylorA, Tenants = [tenant], StartDate = new(2026, 1, 1), MonthlyRent = 4500m };
+            lease.RentChanges.Add(new() { EffectiveMonth = new(2026, 7, 1), Amount = 4600m });
             db.Leases.Add(lease);
             db.RentPayments.AddRange(
                 new RentPayment { Lease = lease, Date = new(2026, 1, 2), ForMonth = new(2026, 1, 1), Amount = 4500m },
@@ -76,7 +77,7 @@ public sealed class ReportServiceTests : IDisposable
 
         var taylor = statements.Single(s => s.PropertyName == "1354 Taylor St NW");
         Assert.Equal(2 * 4500m, taylor.RentReceived);
-        Assert.Equal(12 * 4500m, taylor.ScheduledRent);
+        Assert.Equal(6 * 4500m + 6 * 4600m, taylor.ScheduledRent);
         Assert.Equal(
             [new CategoryTotal(ExpenseCategory.Repairs, 350.50m), new CategoryTotal(ExpenseCategory.Taxes, 3000m)],
             taylor.Expenses);

@@ -16,6 +16,11 @@ public class Lease
     public DateOnly? EndDate { get; set; }
 
     public decimal MonthlyRent { get; set; }
+    public List<LeaseRentChange> RentChanges { get; set; } = [];
+
+    public decimal RentFor(DateOnly date) =>
+        RentChanges.Where(c => c.EffectiveMonth <= date).MaxBy(c => c.EffectiveMonth)?.Amount ?? MonthlyRent;
+
     public decimal SecurityDeposit { get; set; }
 
     /// <summary>The calendar reminder added for the end of the lease, if any.</summary>

@@ -51,7 +51,7 @@ public class DashboardService(IDbContextFactory<PropertyManagerDbContext> dbFact
             PropertyCount: await db.Properties.CountAsync(ct),
             UnitCount: units.Count,
             OccupiedUnitCount: activeLeases.Count,
-            MonthlyLeaseRent: activeLeases.Sum(l => l.MonthlyRent),
+            MonthlyLeaseRent: activeLeases.Sum(l => l.RentFor(today)),
             MonthlyMarketRent: units.Sum(u => u.MarketRent),
             // Urgent and normal ones, as listed in the Dashboard's unit cards; low priority is counted separately.
             OpenMaintenanceCount: openMaintenance.Count(m => m.Priority != Entities.MaintenancePriority.Low),

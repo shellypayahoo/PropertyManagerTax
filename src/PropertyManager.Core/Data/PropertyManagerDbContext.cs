@@ -65,8 +65,12 @@ public class PropertyManagerDbContext(DbContextOptions<PropertyManagerDbContext>
         {
             e.HasMany(l => l.Tenants).WithMany(t => t.Leases).UsingEntity("LeaseTenants");
             e.Ignore(l => l.TenantNames);
+            e.HasMany(l => l.RentChanges).WithOne().HasForeignKey(c => c.LeaseId);
+            e.Navigation(l => l.RentChanges).AutoInclude();
             e.HasOne(l => l.EndReminderEvent).WithMany().OnDelete(DeleteBehavior.SetNull);
         });
+
+        modelBuilder.Entity<LeaseRentChange>().HasKey(c => new { c.LeaseId, c.EffectiveMonth });
 
         modelBuilder.Entity<LeaseDocument>(e =>
         {

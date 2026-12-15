@@ -89,7 +89,7 @@ else
                     <tr>
                         <td><InputText @bind-Value="editingUnit.Label" class="form-control form-control-sm" style="width:5rem" /></td>
                         <td>@(lease?.TenantNames ?? "Vacant")</td>
-                        <td class="text-end">@(lease?.MonthlyRent.ToString("C0"))</td>
+                        <td class="text-end">@(lease?.RentFor(today).ToString("C0"))</td>
                         <td><InputNumber @bind-Value="editingUnit.MarketRent" class="form-control form-control-sm text-end" /></td>
                         <td class="d-flex gap-1">
                             <InputNumber @bind-Value="editingUnit.Bedrooms" class="form-control form-control-sm" placeholder="Beds" />
@@ -107,7 +107,7 @@ else
                     <tr>
                         <td>@u.Label</td>
                         <td>@(lease?.TenantNames ?? "Vacant")</td>
-                        <td class="text-end">@(lease?.MonthlyRent.ToString("C0"))</td>
+                        <td class="text-end">@(lease?.RentFor(today).ToString("C0"))</td>
                         <td class="text-end">@u.MarketRent.ToString("C0")</td>
                         <td>@(u.Bedrooms is null && u.Bathrooms is null ? "" : $"{u.Bedrooms} bd / {u.Bathrooms} ba")</td>
                         <td>@u.SquareFeet</td>

@@ -291,7 +291,7 @@ public partial class AssistantActions(
         {
             $"Lease: {lease.Unit?.DisplayName} ({lease.TenantNames})",
             $"Amount: {Money(amount)} received {received:MMM d, yyyy} by {payMethod}",
-            $"For: {month:MMMM yyyy} (rent {Money(lease.MonthlyRent)})",
+            $"For: {month:MMMM yyyy} (rent {Money(lease.RentFor(month))})",
         };
         if (!string.IsNullOrWhiteSpace(notes)) details.Add($"Notes: {notes.Trim()}");
         if (warning is not null) details.Add($"⚠ {warning}");

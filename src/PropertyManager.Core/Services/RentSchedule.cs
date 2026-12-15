@@ -34,7 +34,7 @@ public static class RentSchedule
     public static RentMonth ForMonth(Lease lease, DateOnly month, DateOnly today)
     {
         month = RentPayment.MonthOf(month);
-        var due = IsDue(lease, month) ? lease.MonthlyRent : 0m;
+        var due = IsDue(lease, month) ? lease.RentFor(month) : 0m;
         var payments = lease.Payments.Where(p => p.ForMonth == month).OrderBy(p => p.Date).ToList();
         var paid = payments.Sum(p => p.Amount);
 
@@ -71,7 +71,11 @@ public static class RentSchedule
             return $"A payment of {amount:C} on {date:MMM d, yyyy} is already recorded (for {same.ForMonth:MMMM yyyy}).";
         }
 
-        var existing = ForMonth(new Lease { StartDate = lease.StartDate, EndDate = lease.EndDate, MonthlyRent = lease.MonthlyRent, Payments = others }, month, today);
+        var existing = ForMonth(lease, month, today);
+        if (editing is not null)
+        {
+            existing = existing with { Payments = existing.Payments.Where(p => p.Id != editing.Id).ToList() };
+        }
         if (existing.Due == 0m)
         {
             return $"No rent is due for {month:MMMM yyyy} under this lease.";

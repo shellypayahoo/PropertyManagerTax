@@ -230,7 +230,7 @@ public class ReportService(IDbContextFactory<PropertyManagerDbContext> dbFactory
         {
             if (RentSchedule.IsDue(lease, month))
             {
-                total += lease.MonthlyRent;
+                total += lease.RentFor(month);
             }
         }
         return total;

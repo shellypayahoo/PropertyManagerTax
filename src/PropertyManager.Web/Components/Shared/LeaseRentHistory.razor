@@ -1,0 +1,115 @@
+@inject IDbContextFactory<PropertyManagerDbContext> DbFactory
+@inject TimeProvider Clock
+@* Monthly rent on a lease, with separate actions for a new rate and a correction. *@
+
+<h3 class="h5 mt-4">Monthly rent</h3>
+<ul class="list-unstyled">
+    <li>Starting rent: @Lease.MonthlyRent.ToString("C")
+        <button class="btn btn-link btn-sm" @onclick="() => Correct(null)">Correct starting rent</button>
+    </li>
+    @foreach (var change in Lease.RentChanges.OrderBy(c => c.EffectiveMonth))
+    {
+        <li>From @change.EffectiveMonth.ToString("MMMM yyyy"): @change.Amount.ToString("C")
+            <button class="btn btn-link btn-sm" @onclick="() => Correct(change)">Correct amount</button>
+        </li>
+    }
+</ul>
+@if (draft is null)
+{
+    <button class="btn btn-outline-primary btn-sm" @onclick="StartChange">Change rent from a month</button>
+}
+else
+{
+    <EditForm Model="draft" OnValidSubmit="SaveAsync" FormName="lease-rent" class="row g-2 align-items-end">
+        @if (correcting)
+        {
+            <p class="mb-0">Correcting @(draft.Month?.ToString("MMMM yyyy") ?? "the starting rent") changes the rent due for that period, up to the next change. Recorded payments stay the same.</p>
+        }
+        else
+        {
+            <div class="col-auto"><label for="rate-month" class="form-label">First month at this rent</label>
+                <InputDate id="rate-month" Type="InputDateType.Month" @bind-Value="draft.Month" class="form-control" /></div>
+        }
+        <div class="col-auto"><label for="rate-amount" class="form-label">Monthly amount</label>
+            <InputNumber id="rate-amount" @bind-Value="draft.Amount" class="form-control" step="0.01" /></div>
+        <div class="col-auto">
+            <button class="btn btn-primary" type="submit">@(correcting ? "Save correction" : "Save rent change")</button>
+            <button class="btn btn-outline-secondary" type="button" @onclick="() => draft = null">Cancel</button>
+        </div>
+        <ValidationSummary />
+        <FormError Message="@error" />
+    </EditForm>
+}
+
+@code {
+    [Parameter, EditorRequired] public Lease Lease { get; set; } = default!;
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private sealed class RateDraft
+    {
+        public DateOnly? Month { get; set; }
+        public decimal Amount { get; set; }
+    }
+
+    private RateDraft? draft;
+    private bool correcting;
+    private string? error;
+
+    private void StartChange()
+    {
+        var next = RentPayment.MonthOf(DateOnly.FromDateTime(Clock.GetLocalNow().DateTime)).AddMonths(1);
+        correcting = false;
+        draft = new() { Month = next, Amount = Lease.RentFor(next) };
+        error = null;
+    }
+
+    private void Correct(LeaseRentChange? change)
+    {
+        correcting = true;
+        draft = new() { Month = change?.EffectiveMonth, Amount = change?.Amount ?? Lease.MonthlyRent };
+        error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (draft is not { } input) return;
+        if (input.Amount <= 0)
+        {
+            error = "Rent must be greater than zero.";
+            return;
+        }
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var lease = await db.Leases.SingleAsync(l => l.Id == Lease.Id);
+        if (correcting && input.Month is null)
+        {
+            lease.MonthlyRent = input.Amount;
+        }
+        else if (input.Month is { } date)
+        {
+            var month = RentPayment.MonthOf(date);
+            var existing = lease.RentChanges.SingleOrDefault(c => c.EffectiveMonth == month);
+            if (correcting && existing is not null)
+            {
+                existing.Amount = input.Amount;
+            }
+            else if (!correcting && existing is null && month > RentPayment.MonthOf(lease.StartDate) && RentSchedule.IsDue(lease, month))
+            {
+                lease.RentChanges.Add(new() { EffectiveMonth = month, Amount = input.Amount });
+            }
+            else
+            {
+                error = existing is not null ? "This month already has a change. Use Correct amount instead."
+                    : "Choose a month during this lease after its starting month. To fix the first month, use Correct starting rent.";
+                return;
+            }
+        }
+        else
+        {
+            error = "Choose the first month at the new rent.";
+            return;
+        }
+        await db.SaveChangesAsync();
+        draft = null;
+        await OnSaved.InvokeAsync();
+    }
+}
