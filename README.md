@@ -35,27 +35,6 @@ These changes are in the source on `main`. An already-installed copy needs an up
 
 **Pick one desktop to run Property Manager.** A Mac and a Windows PC are alternatives, not two halves of the system. An iPad is an optional screen for the running app, not a second installation.
 
-```mermaid
-flowchart TB
-    subgraph mac["1 · Mac"]
-        MB["Safari or another browser"] -->|localhost:5220| MA["Property Manager on macOS"]
-        MS["Optional: Mac Messages and Contacts<br/>scan text recognition and HEIC previews"] -.-> MA
-        MA --> MD[("SQLite records and document files on Mac")]
-    end
-    subgraph win["2 · Windows PC"]
-        WB["Edge, Chrome, or another browser"] -->|localhost:5220| WA["Property Manager on Windows"]
-        WA --> WD[("SQLite records and document files on PC")]
-    end
-    subgraph tablet["3 · Add an iPad to the Windows setup"]
-        IP["Safari on iPad"] --> TS["Private Tailscale connection<br/>on iPad and PC"]
-    end
-    TS -->|"PC name, port 5220"| WA
-    MA -.-> EX["Optional on either host:<br/>Outlook via Microsoft Graph; Ask via AI provider"]
-    WA -.-> EX
-    MD -.-> BK["Optional backup destination:<br/>local folder or a cloud-synced folder"]
-    WD -.-> BK
-```
-
 | Setup | What you need |
 |---|---|
 | **Mac** | macOS 13 or newer, the installer for Apple silicon or Intel, and a browser. For automatic tenant text import, messages must be available in **Messages on the Mac**; grant Full Disk Access and select the contacts to import. [Mac setup](docs/install-mac.md) |
