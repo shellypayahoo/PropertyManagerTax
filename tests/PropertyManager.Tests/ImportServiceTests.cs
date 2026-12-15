@@ -4,6 +4,7 @@ using PropertyManager.Core.Data;
 using PropertyManager.Core.Entities;
 using PropertyManager.Core.Import;
 using PropertyManager.Core.Reports;
+using PropertyManager.Core.Services;
 
 namespace PropertyManager.Tests;
 
@@ -147,6 +148,60 @@ public sealed class ImportServiceTests : IDisposable
         Assert.False(result.Needs1099);
         Assert.True(result.ReviewMethods);
         Assert.Contains("Review payment methods", System.Text.Encoding.UTF8.GetString(await report.CsvAsync(2026)));
+    }
+
+    [Fact]
+    public async Task Reconcile_statement_with_signed_activity_including_ignored_rows_and_transfers()
+    {
+        await SetUpTenantAsync();
+        var account = new BankAccount { Name = "Checking", IsRentalOnly = false };
+        await service.CommitAsync(account, await PrepareAsync(account, ZelleCsv));
+        var other = new BankAccount { Name = "Other", IsRentalOnly = false };
+        await service.CommitAsync(other, await PrepareAsync(other, ZelleCsv));
+        var statements = new StatementReconciliation(dbFactory);
+        var month = new DateOnly(2026, 2, 1);
+        var draft = await statements.LoadAsync(account.Id, month);
+        Assert.Equal(4, draft.Entries.Count);
+        draft.Statement.OpeningBalance = 10_000m;
+        draft.Statement.ClosingBalance = 970m;
+        draft.Matches.Add(draft.Entries.Single(t => t.Kind == TransactionKind.RentPayment).Id);
+        Assert.Equal(-13_530m, draft.Difference);
+        await statements.SaveAsync(draft, close: false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => statements.SaveAsync(draft, close: true));
+
+        var saved = await statements.LoadAsync(account.Id, month);
+        Assert.Equal(draft.Matches, saved.Matches);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => statements.SaveAsync(saved, close: true));
+        saved.Matches.UnionWith(saved.Entries.Select(t => t.Id));
+        saved.Statement.ClosingBalance += 0.01m;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => statements.SaveAsync(saved, close: true));
+        saved.Statement.ClosingBalance -= 0.01m;
+        await statements.SaveAsync(saved, close: true);
+
+        var closed = await statements.LoadAsync(account.Id, month);
+        Assert.True(closed.Statement.Closed);
+        Assert.True(closed.Balanced);
+        var next = await statements.LoadAsync(account.Id, month.AddMonths(1));
+        Assert.Empty(next.Entries);
+        Assert.Equal(970m, next.Statement.OpeningBalance);
+        Assert.Empty((await statements.LoadAsync(other.Id, month)).Matches);
+
+        await statements.SaveAsync(closed, close: false);
+        Assert.False((await statements.LoadAsync(account.Id, month)).Statement.Closed);
+    }
+
+    [Fact]
+    public async Task Reconciliation_requires_reloading_when_a_missing_transaction_is_imported()
+    {
+        var account = new BankAccount { Name = "Personal", IsRentalOnly = false };
+        await service.CommitAsync(account, await PrepareAsync(account, "Date,Description,Amount\n02/01/2026,Deposit,10"));
+        var statements = new StatementReconciliation(dbFactory);
+        var draft = await statements.LoadAsync(account.Id, new(2026, 2, 1));
+        draft.Matches.Add(draft.Entries.Single().Id);
+        draft.Statement.ClosingBalance = 10;
+        await service.CommitAsync(account, await PrepareAsync(account, "Date,Description,Amount\n02/02/2026,Withdrawal,-2"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => statements.SaveAsync(draft, close: true));
+        Assert.False((await statements.LoadAsync(account.Id, new(2026, 2, 1))).Statement.Closed);
     }
 
     [Fact]

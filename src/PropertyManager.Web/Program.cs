@@ -55,6 +55,7 @@ builder.Services.AddScoped<PropertyManager.Core.Reports.Form1099Report>();
 builder.Services.AddScoped<PropertyManager.Core.Reports.AccountantPacket>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<ImportService>();
+builder.Services.AddScoped<StatementReconciliation>();
 builder.Services.AddScoped<MortgageImportService>();
 builder.Services.AddScoped<LeaseDocumentService>();
 builder.Services.AddScoped<ExpenseSplitService>();
