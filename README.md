@@ -210,6 +210,7 @@ Everything the app keeps is on one computer: the database, and the documents fol
 - **When:** the first backup runs as soon as you save the folder; after that, one a day (soon after midnight, or as soon as the app is running that day). **Back up now** makes one any time.
 - **What's in the folder:**
   - `database/propertymanager-<date>.zip`: a complete copy of the database for each day, kept for the number of days you choose (30 by default; the newest three are always kept).
+  - A matching `.zip.complete` file means the database and document backup finished together. Older backups have no marker and remain available. If a run is interrupted, the app retries at its next hourly check, even after a restart.
   - `documents/`: every stored file. Only new files are copied each day.
   - `documents-removed/<date>/`: files you deleted in the app since the previous backup, kept the same number of days in case a delete was a mistake.
 - **Not included:** API keys and the Microsoft sign-in (they live in user secrets and the Keychain, not in the app's data). Keep your keys somewhere safe separately.
@@ -218,7 +219,7 @@ Everything the app keeps is on one computer: the database, and the documents fol
 **Restoring** (after a disk failure, or to move to a new computer):
 
 1. Install the app as usual and stop it (`scripts/mac/autostart.sh stop`, or Ctrl+C).
-2. Unzip the newest `database/propertymanager-<date>.zip` and put `propertymanager.db` in `src/PropertyManager.Web/`, replacing the one there.
+2. Choose the newest `database/propertymanager-<date>.zip` with a matching `.zip.complete` file. If restoring an older backup made before these markers existed, choose a copy you know finished. Unzip it and put `propertymanager.db` in `src/PropertyManager.Web/`, replacing the one there.
 3. Copy everything in the backup's `documents/` folder into `src/PropertyManager.Web/App_Data/documents/`.
 4. Start the app, add your API keys again (user secrets), and sign in to Microsoft on the Email & calendar page.
 
