@@ -365,6 +365,9 @@ public sealed class EmailTests : IDisposable
 
         public List<(string CalendarId, NewCalendarItem Item)> Created { get; } = [];
 
+        public Task<(CalendarItem Event, Uri Link)> GetVisitAsync(string calendarId, string eventId, CancellationToken ct = default) =>
+            Task.FromResult((Events[calendarId].Single(e => e.Id == eventId), new Uri("https://outlook.live.com/calendar/test")));
+
         /// <summary>Records the event and adds it to the calendar; all-day events come back at midnight UTC, like Graph's.</summary>
         public Task<CalendarItem> CreateEventAsync(string calendarId, NewCalendarItem item, CancellationToken ct = default)
         {

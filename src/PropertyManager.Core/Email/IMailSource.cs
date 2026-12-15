@@ -55,6 +55,9 @@ public interface IMailSource
     /// <summary>Events in a calendar between two times, with recurring events expanded into occurrences.</summary>
     Task<IReadOnlyList<CalendarItem>> GetEventsAsync(string calendarId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 
+    /// <summary>Reads the exact appointment and its Outlook web link, without changing the calendar.</summary>
+    Task<(CalendarItem Event, Uri Link)> GetVisitAsync(string calendarId, string eventId, CancellationToken ct = default);
+
     /// <summary>Adds an appointment to a calendar and returns it as stored there. The only change the app makes to the mailbox.</summary>
     Task<CalendarItem> CreateEventAsync(string calendarId, NewCalendarItem item, CancellationToken ct = default) =>
         throw new NotSupportedException("Adding calendar events isn't supported here.");

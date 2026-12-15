@@ -79,6 +79,25 @@
                             📅 @linked.Subject, @EventTimes.Date(linked).ToString("ddd, MMM d")@(linked.IsAllDay ? "" : " " + EventTimes.Start(linked))
                             <button class="btn btn-link btn-sm p-0 ms-1" @onclick="() => UnlinkAsync(m.Id)">Unlink</button>
                         </div>
+                        @if (Features.CurrentValue.Calendar && m.IsOpen && m.ScheduledFor is { } requestedDate && requestedDate != EventTimes.Date(linked))
+                        {
+                            <div class="alert alert-warning py-1 px-2 small mt-1">
+                                Maintenance is scheduled for <strong>@requestedDate.ToString("MMM d, yyyy")</strong>.
+                                Upcoming appointments still shows the Outlook date above.
+                                @if (visitRequest == m.Id && visitLink is not null)
+                                {
+                                    <span><a href="@visitLink.AbsoluteUri" target="_blank" rel="noopener noreferrer">Open this visit in Outlook</a>, move it to the new date, and save it there.</span>
+                                }
+                                <button class="btn btn-outline-primary btn-sm" disabled="@checkingVisit" @onclick="() => CheckVisitAsync(m, linked)">
+                                    @(visitRequest == m.Id && visitLink is not null ? "Check Outlook date again" : "Check linked Outlook visit")
+                                </button>
+                                @if (visitRequest == m.Id) { <FormError Message="@visitError" /> }
+                            </div>
+                        }
+                        else if (visitRequest == m.Id && visitConfirmed && m.ScheduledFor == EventTimes.Date(linked))
+                        {
+                            <div class="text-success small">Outlook and Maintenance agree. Upcoming appointments uses the updated visit.</div>
+                        }
                     }
                     else if (m.IsOpen)
                     {
@@ -165,6 +184,10 @@
                                 </select>
                             </div>
                             <div class="col-12"><label class="form-label small mb-0">Details</label><textarea class="form-control form-control-sm" rows="2" @bind="editing.Description"></textarea></div>
+                            @if (editing.ScheduledFor != m.ScheduledFor && Features.CurrentValue.Calendar)
+                            {
+                                <p class="small text-muted mb-0">@(m.CalendarEventId is null ? "Saving sets the repair date only. Use Add to calendar to put the visit in Upcoming appointments." : "Saving changes the repair date, not Outlook. To move the appointment, save here first, then check the linked Outlook visit.")</p>
+                            }
                             <div class="col-12 d-flex flex-wrap align-items-center gap-2">
                                 <button class="btn btn-sm btn-primary" @onclick="SaveEditAsync">Save</button>
                                 <button class="btn btn-sm btn-link" @onclick="() => editing = null">Cancel</button>
@@ -267,6 +290,9 @@
 
     private void StartEdit(MaintenanceRequest m)
     {
+        visitRequest = null;
+        visitConfirmed = false;
+        visitLink = null;
         confirmDelete = false;
         editError = null;
         editing = new MaintenanceRequest
@@ -326,6 +352,35 @@
     }
 
     private AppointmentDraft? scheduling;
+    private int? visitRequest;
+    private bool checkingVisit, visitConfirmed;
+    private Uri? visitLink;
+    private string? visitError;
+
+    private async Task CheckVisitAsync(MaintenanceRequest request, CalendarEvent linked)
+    {
+        if (checkingVisit) return;
+        checkingVisit = true;
+        visitRequest = request.Id;
+        visitConfirmed = false;
+        visitLink = null;
+        visitError = null;
+        try
+        {
+            visitLink = await CalendarEvents.CheckMaintenanceVisitAsync(request.Id, linked.Id);
+            await LoadAsync();
+            visitConfirmed = true;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            visitError = "Outlook couldn't find this visit. Refresh the calendar on Email & calendar and check its link.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or Microsoft.Identity.Client.MsalException or TaskCanceledException)
+        {
+            visitError = $"Couldn't check the appointment. {ex.Message}";
+        }
+        finally { checkingVisit = false; }
+    }
 
     private async Task StartSchedulingAsync(int requestId)
     {
@@ -362,7 +417,7 @@
         if (request is not null)
         {
             request.CalendarEventId = ev.Id;
-            request.ScheduledFor = ev.StartDate;
+            request.ScheduledFor = EventTimes.Date(ev);
             if (request.Status == MaintenanceStatus.Open)
             {
                 request.Status = MaintenanceStatus.Scheduled;

@@ -51,6 +51,25 @@ public class CalendarEventService(IDbContextFactory<PropertyManagerDbContext> db
 
     public AppointmentDraft Blank() => new() { Date = Today.AddDays(1), TimeZone = BusinessTimeZone.IanaId(clock.LocalTimeZone) };
 
+    /// <summary>Refreshes the local times of the linked visit after the owner reschedules it in Outlook.</summary>
+    public async Task<Uri> CheckMaintenanceVisitAsync(int requestId, int expectedEventId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var request = await db.MaintenanceRequests.Include(m => m.CalendarEvent).ThenInclude(e => e!.CalendarSource)
+            .SingleOrDefaultAsync(m => m.Id == requestId && m.CalendarEventId == expectedEventId, ct);
+        var ev = request?.CalendarEvent
+            ?? throw new InvalidOperationException("This visit is no longer linked to the request. Reload Maintenance.");
+        var (item, link) = await mail.GetVisitAsync(ev.CalendarSource!.GraphId, ev.GraphId, ct);
+        if (item.Id != ev.GraphId || item.IsCancelled)
+            throw new InvalidOperationException("Outlook could not confirm the linked visit. Refresh your calendar.");
+        ev.StartsAt = item.Start;
+        ev.EndsAt = item.End;
+        ev.IsAllDay = item.IsAllDay;
+        ev.TimeZone = item.TimeZone;
+        await db.SaveChangesAsync(ct);
+        return link;
+    }
+
     /// <summary>A visit for a maintenance request: the vendor and issue, the unit's address, and phone numbers in the notes.</summary>
     public async Task<AppointmentDraft> ForMaintenanceAsync(int requestId, CancellationToken ct = default)
     {

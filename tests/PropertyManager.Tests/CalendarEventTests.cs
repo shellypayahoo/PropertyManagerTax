@@ -83,6 +83,51 @@ public sealed class CalendarEventTests : IDisposable
     }
 
     [Fact]
+    public async Task Checking_a_rescheduled_visit_refreshes_only_the_linked_appointment_from_Outlook()
+    {
+        var draft = await service.ForMaintenanceAsync(requestId);
+        var ev = await service.AddAsync(rentalsId, draft);
+        var moved = new DateOnly(2026, 11, 4);
+        await using (var edit = dbFactory.CreateDbContext())
+            await edit.MaintenanceRequests.Where(m => m.Id == requestId).ExecuteUpdateAsync(s => s.SetProperty(m => m.ScheduledFor, moved));
+
+        await service.CheckMaintenanceVisitAsync(requestId, ev.Id);
+        await using (var before = dbFactory.CreateDbContext())
+        {
+            Assert.Equal(ev.StartsAt, before.CalendarEvents.Single().StartsAt);
+            Assert.Equal(moved, before.MaintenanceRequests.Single().ScheduledFor);
+        }
+        var start = new DateTimeOffset(2026, 11, 4, 16, 30, 0, TimeSpan.Zero);
+        mail.Events["rentals"][0] = mail.Events["rentals"][0] with { Start = start, End = start.AddHours(2) };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckMaintenanceVisitAsync(requestId, ev.Id + 1));
+        var link = await service.CheckMaintenanceVisitAsync(requestId, ev.Id);
+        Assert.Equal("outlook.live.com", link.Host);
+        await using var db = dbFactory.CreateDbContext();
+        var appointment = Assert.Single(db.CalendarEvents);
+        Assert.Equal((ev.Id, start, start.AddHours(2)), (appointment.Id, appointment.StartsAt, appointment.EndsAt));
+        Assert.Single(mail.Created);
+    }
+
+    [Theory]
+    [InlineData("https://outlook.live.com/calendar/item/example", true)]
+    [InlineData("https://example.com/calendar", false)]
+    public async Task Graph_reads_the_exact_visit_with_read_permission_and_returns_only_Outlook_links(string link, bool valid)
+    {
+        var http = new CapturingGraph($$$"""
+            {"id":"visit/1","subject":"Plumber","webLink":"{{{link}}}",
+             "start":{"dateTime":"2026-11-04T16:00:00","timeZone":"UTC"},"end":{"dateTime":"2026-11-04T17:00:00","timeZone":"UTC"}}
+            """);
+        var graph = new GraphMailSource(new HttpClient(http), new WriteToken());
+        if (valid)
+            Assert.Equal(link, (await graph.GetVisitAsync("cal/1", "visit/1")).Link.AbsoluteUri);
+        else
+            await Assert.ThrowsAsync<InvalidOperationException>(() => graph.GetVisitAsync("cal/1", "visit/1"));
+        Assert.Equal(HttpMethod.Get, http.Method);
+        Assert.Equal("read", http.Token);
+        Assert.StartsWith("https://graph.microsoft.com/v1.0/me/calendars/cal%2F1/events/visit%2F1?", http.Url);
+    }
+
+    [Fact]
     public async Task Appointment_can_be_in_another_time_zone()
     {
         var draft = service.Blank();
