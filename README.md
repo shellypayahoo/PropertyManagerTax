@@ -295,6 +295,8 @@ Use **Remember** on a row to save a rule (for example "PEPCO" → Utilities, 135
 
 **Cash or check rent**: use **Mark paid** on the Rent page or a lease's page.
 
+**Reconcile a monthly bank statement** on the Import page compares the bank's opening and closing balances with the signed transactions imported for one account and calendar month. The previous month's closed balance fills in the next opening balance when available. Check off each statement entry, including transfers and ignored personal transactions. Save a draft to resume later. Close the month only when all entries match and the unexplained difference is zero. If an entry is missing, import it and reload the month. A closed month can be reopened; reconciliation never changes your rent, expenses, or tax reports.
+
 ## Shared expenses
 
 Costs of the whole rental business, such as software, cloud hosting, or accounting, can be recorded as **All properties (shared)** when importing or on the Expenses page. Schedule E needs expenses per property, so the annual report splits each shared expense across properties by number of units and notes how much was shared.

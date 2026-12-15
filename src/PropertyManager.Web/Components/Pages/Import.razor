@@ -49,6 +49,7 @@
         </div>
         <FormError Message="@error" />
         <p class="mt-4">
+            <a href="import/reconcile">Reconcile a monthly bank statement</a> ·
             <a href="import/mortgage">Import a mortgage payment history</a> (splits payments into interest, principal, and escrow) ·
             <a href="import/rules">Manage saved rules</a>
         </p>
@@ -215,6 +216,7 @@
             @summary.Transfers transfers, and @summary.Ignored ignored.
         </div>
         <a class="btn btn-primary" href="reports">View reports</a>
+        <a class="btn btn-outline-primary" href="import/reconcile">Reconcile a statement</a>
         <button class="btn btn-outline-secondary" @onclick="Reset">Import another file</button>
         break;
 }

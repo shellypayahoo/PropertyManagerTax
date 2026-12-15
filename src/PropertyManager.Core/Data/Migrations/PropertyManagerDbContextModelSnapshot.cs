@@ -144,6 +144,38 @@ namespace PropertyManager.Core.Data.Migrations
                     b.ToTable("BankAccounts");
                 });
 
+            modelBuilder.Entity("PropertyManager.Core.Entities.BankStatement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BankAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Closed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("ClosingBalance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("OpeningBalance")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("BankStatements");
+                });
+
             modelBuilder.Entity("PropertyManager.Core.Entities.BusinessDocument", b =>
                 {
                     b.Property<int>("Id")
@@ -1391,6 +1423,21 @@ namespace PropertyManager.Core.Data.Migrations
                     b.ToTable("Vendors");
                 });
 
+            modelBuilder.Entity("StatementMatches", b =>
+                {
+                    b.Property<int>("BankStatementId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MatchedId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("BankStatementId", "MatchedId");
+
+                    b.HasIndex("MatchedId");
+
+                    b.ToTable("StatementMatches");
+                });
+
             modelBuilder.Entity("LeaseTenants", b =>
                 {
                     b.HasOne("PropertyManager.Core.Entities.Lease", null)
@@ -1414,6 +1461,15 @@ namespace PropertyManager.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("PropertyManager.Core.Entities.BankStatement", b =>
+                {
+                    b.HasOne("PropertyManager.Core.Entities.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PropertyManager.Core.Entities.BusinessDocument", b =>
@@ -1840,6 +1896,21 @@ namespace PropertyManager.Core.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("StatementMatches", b =>
+                {
+                    b.HasOne("PropertyManager.Core.Entities.BankStatement", null)
+                        .WithMany()
+                        .HasForeignKey("BankStatementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PropertyManager.Core.Entities.ImportedTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("MatchedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PropertyManager.Core.Entities.CalendarSource", b =>

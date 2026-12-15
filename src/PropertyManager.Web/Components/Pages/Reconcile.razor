@@ -1,0 +1,140 @@
+@page "/import/reconcile"
+@inject IDbContextFactory<PropertyManagerDbContext> DbFactory
+@inject StatementReconciliation Reconciliation
+@inject TimeProvider Clock
+@* Match imported bank rows to a calendar month's statement and save or close the reconciliation. *@
+
+<PageTitle>Reconcile a bank statement</PageTitle>
+<p><a href="import">Back to bank import</a></p>
+<h1>Reconcile a bank statement</h1>
+@if (accounts is { Count: 0 })
+{
+    <p><a href="import">Import bank transactions</a> to get started.</p>
+}
+else if (accounts is not null)
+{
+    <fieldset disabled="@busy">
+        <p>Choose an account and calendar month. Save your progress before switching months or accounts.</p>
+        <div class="d-flex gap-3 mb-3">
+            <label>Account
+                <select class="form-select" @bind="accountId" @bind:after="LoadAsync">
+                    @foreach (var a in accounts) { <option value="@a.Id">@a.Name</option> }
+                </select>
+            </label>
+            <label>Statement month
+                <InputDate Type="InputDateType.Month" class="form-control" @bind-Value="month" @bind-Value:after="LoadAsync" />
+            </label>
+        </div>
+        @if (review is { } r)
+        {
+            <p><strong>@(r.Statement.Closed ? "Closed" : r.Statement.Id == 0 ? "New statement" : "Saved draft")</strong>
+                &middot; @r.Matches.Count of @r.Entries.Count entries matched</p>
+            @if (r.Statement.Closed && !r.Balanced)
+            {
+                <p class="alert alert-warning">This month has new activity. Reopen it and compare the new entries to your statement.</p>
+            }
+            <fieldset disabled="@r.Statement.Closed">
+                <div class="d-flex gap-3 mb-3">
+                    <label>Opening balance
+                        <input class="form-control" type="number" step="0.01" @bind="opening" />
+                    </label>
+                    <label>Statement closing balance
+                        <input class="form-control" type="number" step="0.01" @bind="closing" />
+                    </label>
+                </div>
+                <p>Check each entry you find on the statement, including transfers and personal spending. This does not change your income or expenses.</p>
+                @if (r.Entries.Count == 0)
+                {
+                    <p>No imported entries for this month. If the statement shows activity, import the missing transactions first.</p>
+                }
+                else
+                {
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Matched</th><th>Date</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in r.Entries)
+                            {
+                                <tr @key="t.Id">
+                                    <td><input type="checkbox" aria-label="Match @t.Description on @t.Date" checked="@r.Matches.Contains(t.Id)"
+                                        @onchange="e => Toggle(t.Id, (bool)e.Value!)" /></td>
+                                    <td>@t.Date.ToString("d")</td><td>@t.Description</td><td class="text-end">@t.Amount.ToString("C")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </fieldset>
+            <p aria-live="polite">Matched balance: <strong>@(MatchedBalance?.ToString("C") ?? "Enter opening balance")</strong>
+                &middot; Unexplained difference: <strong>@(Difference?.ToString("C") ?? "Enter both balances")</strong></p>
+            @if (r.Statement.Closed)
+            {
+                <button class="btn btn-outline-primary" @onclick="() => SaveAsync(false)">Reopen month</button>
+            }
+            else
+            {
+                <button class="btn btn-outline-primary" disabled="@(Difference is null)" @onclick="() => SaveAsync(false)">Save draft</button>
+                <button class="btn btn-primary" disabled="@(Difference != 0m || r.Matches.Count != r.Entries.Count)" @onclick="() => SaveAsync(true)">Close month</button>
+            }
+        }
+        <FormError Message="@error" />
+        @if (error is not null) { <button class="btn btn-link" @onclick="LoadAsync">Reload this month</button> }
+    </fieldset>
+}
+
+@code {
+    private List<BankAccount>? accounts;
+    private int accountId;
+    private DateOnly? month;
+    private StatementReview? review;
+    private decimal? opening, closing;
+    private decimal? MatchedBalance => opening + review?.MatchedActivity;
+    private decimal? Difference => closing - MatchedBalance;
+    private bool busy;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        accounts = await db.BankAccounts.AsNoTracking().Where(a => !a.IsMortgage).OrderBy(a => a.Name).ToListAsync();
+        if (accounts.Count == 0) return;
+        accountId = accounts[0].Id;
+        month = RentPayment.MonthOf(DateOnly.FromDateTime(Clock.GetLocalNow().DateTime)).AddMonths(-1);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        busy = true;
+        error = null;
+        review = null;
+        try
+        {
+            if (month is not { } date) return;
+            review = await Reconciliation.LoadAsync(accountId, date);
+            opening = review.Statement.OpeningBalance;
+            closing = review.Statement.Id == 0 ? null : review.Statement.ClosingBalance;
+        }
+        finally { busy = false; }
+    }
+
+    private void Toggle(int id, bool matched)
+    {
+        if (matched) review!.Matches.Add(id);
+        else review!.Matches.Remove(id);
+    }
+
+    private async Task SaveAsync(bool close)
+    {
+        if (busy || review is null || opening is null || closing is null) return;
+        busy = true;
+        try
+        {
+            review.Statement.OpeningBalance = opening.Value;
+            review.Statement.ClosingBalance = closing.Value;
+            await Reconciliation.SaveAsync(review, close);
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}

@@ -17,6 +17,7 @@ public class PropertyManagerDbContext(DbContextOptions<PropertyManagerDbContext>
     public DbSet<MaintenanceRequest> MaintenanceRequests => Set<MaintenanceRequest>();
     public DbSet<RentPayment> RentPayments => Set<RentPayment>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<BankStatement> BankStatements => Set<BankStatement>();
     public DbSet<ImportedTransaction> ImportedTransactions => Set<ImportedTransaction>();
     public DbSet<CategorizationRule> CategorizationRules => Set<CategorizationRule>();
     public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
@@ -114,6 +115,13 @@ public class PropertyManagerDbContext(DbContextOptions<PropertyManagerDbContext>
             e.Property(a => a.Name).HasMaxLength(100).IsRequired();
             e.HasIndex(a => a.Name).IsUnique();
             e.HasOne(a => a.Property).WithMany().OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<BankStatement>(e =>
+        {
+            e.HasIndex(s => new { s.BankAccountId, s.Month }).IsUnique();
+            e.HasOne<BankAccount>().WithMany().HasForeignKey(s => s.BankAccountId);
+            e.HasMany(s => s.Matched).WithMany().UsingEntity("StatementMatches");
         });
 
         modelBuilder.Entity<ImportedTransaction>(e =>
