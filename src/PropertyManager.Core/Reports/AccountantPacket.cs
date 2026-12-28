@@ -22,7 +22,7 @@ public class AccountantPacket(
 
     public static string FileName(int year) => $"Accountant packet {year}.zip";
 
-    public async Task WriteAsync(int year, Stream output, CancellationToken ct = default)
+    public async Task WriteAsync(int year, Stream output, CancellationToken ct = default, bool includeChecklistFiles = false)
     {
         var (from, to) = (new DateOnly(year, 1, 1), new DateOnly(year, 12, 31));
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -39,6 +39,19 @@ public class AccountantPacket(
             .OrderBy(p => p.Date).ThenBy(p => p.Id).ToList();
 
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+        if (includeChecklistFiles)
+        {
+            var files = await db.TaxChecklistItems.Where(i => i.Year == year)
+                .SelectMany(i => i.Files).Where(f => f.IncludeInHandoff).OrderBy(f => f.Id).ToListAsync(ct);
+            foreach (var file in files)
+            {
+                await using var source = await storage.OpenReadAsync(file.StorageKey, ct)
+                    ?? throw new FileNotFoundException($"The selected file '{file.FileName}' is missing. Attach it again or uncheck it.");
+                var name = Safe(Path.GetFileNameWithoutExtension(file.FileName)) + Path.GetExtension(file.FileName);
+                await using var destination = zip.CreateEntry($"Checklist files/{file.Id} - {name}").Open();
+                await source.CopyToAsync(destination, ct);
+            }
+        }
         await AddAsync(zip, $"Profit and loss {year}.pdf", await profitAndLoss.CreateAsync(year, includeDetail: true, ct), ct);
 
         // Receipts first, so the expense list can say which files go with each expense.

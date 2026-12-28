@@ -234,21 +234,61 @@ app.MapGet("/reports/{year:int}/1099-vendors.csv", async (int year, decimal? thr
     Results.File(await report.CsvAsync(year, threshold, ct), "text/csv", $"1099 vendors {year}.csv"));
 
 // The year's books in one zip for the tax preparer. Built in a temporary file (receipts can add up), deleted once sent.
-app.MapGet("/reports/{year:int}/accountant-packet.zip", async (int year, PropertyManager.Core.Reports.AccountantPacket packet, CancellationToken ct) =>
+app.MapGet("/reports/{year:int}/accountant-packet.zip", async (int year, bool? checklist, PropertyManager.Core.Reports.AccountantPacket packet, HttpContext http, CancellationToken ct) =>
 {
     var path = Path.Combine(Path.GetTempPath(), $"pm-packet-{Guid.NewGuid():N}.zip");
     var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
     try
     {
-        await packet.WriteAsync(year, file, ct);
+        await packet.WriteAsync(year, file, ct, includeChecklistFiles: checklist == true);
         file.Position = 0;
-        return Results.File(file, "application/zip", PropertyManager.Core.Reports.AccountantPacket.FileName(year));
+        http.Response.Headers.CacheControl = "no-store";
+        return Results.File(file, "application/zip", checklist == true ? $"Tax handoff {year}.zip" : PropertyManager.Core.Reports.AccountantPacket.FileName(year));
+    }
+    catch (FileNotFoundException ex) when (checklist == true)
+    {
+        await file.DisposeAsync();
+        return Results.Text(ex.Message, statusCode: StatusCodes.Status409Conflict);
     }
     catch
     {
         await file.DisposeAsync();
         throw;
     }
+});
+
+app.MapPost("/reports/{year:int}/checklist/{id:int}/upload", async (int year, int id, IFormFile file,
+    IDbContextFactory<PropertyManagerDbContext> factory, IDocumentStorage storage, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    if (!await db.TaxChecklistItems.AnyAsync(i => i.Year == year && i.Id == id, ct)) return Results.NotFound();
+    var name = Path.GetFileName(file.FileName.Replace('\\', '/'));
+    var back = $"/reports?checklistYear={year}";
+    if (!LeaseDocumentService.AllowedTypes.ContainsKey(Path.GetExtension(name)) || file.Length is <= 0 or > LeaseDocumentService.MaxFileBytes)
+        return Results.Redirect(back + "&fileError=Choose+a+nonempty+PDF,+Word,+JPG,+PNG,+or+HEIC+file+up+to+25+MB.");
+    await using var stream = file.OpenReadStream();
+    var key = await storage.SaveAsync(stream, name, ct);
+    try
+    {
+        db.TaxChecklistFiles.Add(new() { TaxChecklistItemId = id, FileName = name, StorageKey = key });
+        await db.SaveChangesAsync(ct);
+    }
+    catch
+    {
+        await storage.DeleteAsync(key, CancellationToken.None);
+        throw;
+    }
+    return Results.Redirect(back);
+}).WithMetadata(new RequestSizeLimitAttribute(LeaseDocumentService.MaxFileBytes + 1024 * 1024));
+
+app.MapGet("/checklist-files/{id:int}", async (int id, IDbContextFactory<PropertyManagerDbContext> factory,
+    IDocumentStorage storage, HttpContext http, CancellationToken ct) =>
+{
+    await using var db = await factory.CreateDbContextAsync(ct);
+    var file = await db.TaxChecklistFiles.FindAsync([id], ct);
+    var stream = file is null ? null : await storage.OpenReadAsync(file.StorageKey, ct);
+    http.Response.Headers.CacheControl = "no-store";
+    return stream is null ? Results.NotFound() : Results.File(stream, "application/octet-stream", file!.FileName);
 });
 
 app.MapGet("/reports/{year:int}/profit-and-loss.pdf", async (int year, bool? detail, DateOnly? from, DateOnly? to, PropertyManager.Core.Reports.ProfitAndLossPdf pdf, CancellationToken ct) =>

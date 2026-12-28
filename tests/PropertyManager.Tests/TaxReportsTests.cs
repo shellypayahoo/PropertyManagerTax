@@ -132,6 +132,39 @@ public sealed class TaxReportsTests : IDisposable
         Assert.StartsWith("%PDF", new StreamReader(zip.GetEntry("Profit and loss 2026.pdf")!.Open()).ReadLine());
     }
 
+    [Fact]
+    public async Task Personal_files_require_a_selected_file_in_the_requested_year_and_an_explicit_handoff()
+    {
+        var key = await storage.SaveAsync(new MemoryStream("salary statement"u8.ToArray()), "wages.pdf");
+        using (var db = dbFactory.CreateDbContext())
+        {
+            db.TaxChecklistItems.AddRange(
+                new TaxChecklistItem { Year = 2026, Title = "Salary", Files = [
+                    new() { FileName = "wages.pdf", StorageKey = key, IncludeInHandoff = true },
+                    new() { FileName = "other.pdf", StorageKey = "not-selected" }] },
+                new TaxChecklistItem { Year = 2025, Title = "Prior year", Files = [
+                    new() { FileName = "prior.pdf", StorageKey = "wrong-year", IncludeInHandoff = true }] });
+            await db.SaveChangesAsync();
+        }
+        var packet = new AccountantPacket(dbFactory, new ProfitAndLossPdf(new ReportService(dbFactory), dbFactory, TimeProvider.System), report, storage, TimeProvider.System);
+        using var ordinary = new MemoryStream();
+        await packet.WriteAsync(2026, ordinary);
+        using var rental = new ZipArchive(ordinary);
+        Assert.DoesNotContain(rental.Entries, e => e.FullName.StartsWith("Checklist files/"));
+
+        using var combined = new MemoryStream();
+        await packet.WriteAsync(2026, combined, includeChecklistFiles: true);
+        using var handoff = new ZipArchive(combined);
+        var personal = Assert.Single(handoff.Entries, e => e.FullName.StartsWith("Checklist files/"));
+        Assert.EndsWith("wages.pdf", personal.FullName);
+        using var reader = new StreamReader(personal.Open());
+        Assert.Equal("salary statement", await reader.ReadToEndAsync());
+
+        await storage.DeleteAsync(key);
+        using var missing = new MemoryStream();
+        await Assert.ThrowsAsync<FileNotFoundException>(() => packet.WriteAsync(2026, missing, includeChecklistFiles: true));
+    }
+
     private sealed class TestDbContextFactory(DbContextOptions<PropertyManagerDbContext> options)
         : IDbContextFactory<PropertyManagerDbContext>
     {

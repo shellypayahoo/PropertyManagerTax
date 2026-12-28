@@ -29,6 +29,8 @@ public class PropertyManagerDbContext(DbContextOptions<PropertyManagerDbContext>
     public DbSet<ExpenseReceipt> ExpenseReceipts => Set<ExpenseReceipt>();
     public DbSet<BusinessDocument> BusinessDocuments => Set<BusinessDocument>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<TaxChecklistItem> TaxChecklistItems => Set<TaxChecklistItem>();
+    public DbSet<TaxChecklistFile> TaxChecklistFiles => Set<TaxChecklistFile>();
     public DbSet<AskTurn> AskTurns => Set<AskTurn>();
     public DbSet<EmailFolder> EmailFolders => Set<EmailFolder>();
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
@@ -41,6 +43,8 @@ public class PropertyManagerDbContext(DbContextOptions<PropertyManagerDbContext>
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<TaxChecklistItem>().HasIndex(i => i.Year);
+        modelBuilder.Entity<TaxChecklistItem>().Property(i => i.Status).HasConversion<string>();
         modelBuilder.Entity<Property>(e =>
         {
             e.Property(p => p.Name).HasMaxLength(200).IsRequired();
