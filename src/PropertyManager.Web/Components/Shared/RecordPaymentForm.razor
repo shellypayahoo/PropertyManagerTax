@@ -14,7 +14,7 @@
     <div>
         <label class="form-label small mb-0">How</label>
         <select class="form-select form-select-sm" @bind="method">
-            @foreach (var m in Enum.GetValues<PaymentMethod>()) { <option value="@m">@m</option> }
+            @foreach (var m in Enum.GetValues<RentPaymentMethod>()) { <option value="@m">@m</option> }
         </select>
     </div>
     <div class="flex-grow-1" style="min-width: 8rem">
@@ -47,7 +47,7 @@
 
     private DateOnly date;
     private decimal amount;
-    private PaymentMethod method = PaymentMethod.Zelle;
+    private RentPaymentMethod method = RentPaymentMethod.Zelle;
     private string? notes;
     private string? error;
     private string? warning;

@@ -1,7 +1,10 @@
 namespace PropertyManager.Core.Entities;
 
-/// <summary>How a rent payment or expense was paid. Card payments are left out of 1099 totals.</summary>
+/// <summary>How an expense was paid. Card payments are left out of 1099 totals.</summary>
 public enum PaymentMethod { Zelle, BankTransfer, Check, Cash, Card, Other }
+
+/// <summary>How the tenant paid rent.</summary>
+public enum RentPaymentMethod { Zelle, BankTransfer, Check, Cash, Card, PayPal, Other }
 
 /// <summary>Rent actually received from a tenant under a lease.</summary>
 public class RentPayment
@@ -17,7 +20,7 @@ public class RentPayment
     public DateOnly ForMonth { get; set; }
 
     public decimal Amount { get; set; }
-    public PaymentMethod Method { get; set; } = PaymentMethod.Zelle;
+    public RentPaymentMethod Method { get; set; } = RentPaymentMethod.Zelle;
     public string? Notes { get; set; }
 
     public static DateOnly MonthOf(DateOnly date) => new(date.Year, date.Month, 1);

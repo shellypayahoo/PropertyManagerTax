@@ -367,6 +367,8 @@ If the mortgage company offers a CSV payment history, use **Import → Import a 
 
 ## Tracking rent
 
+For a tenant who pays through PayPal, choose **PayPal** when recording or editing the payment. This records how the tenant paid; it does not connect to PayPal.
+
 The **Rent** page lists every lease for a month with its rent, what's been paid, and a status (Paid, short, Not paid). **Mark paid** records the payment toward that month; change the amount for a partial payment. Each payment records both the date it was received and the month it's for, so October rent paid on November 2 still counts for October.
 
 To fix a payment, click **Edit** next to it to change the date, amount, method, or the month it counts for, or to delete it. Before a payment is saved, the app warns if it looks like a double entry (the month is already paid, or the same amount on the same date is already recorded). Months that look paid twice are flagged **Paid twice?** and listed at the top of the Rent page and the lease's page. Imports also skip Zelle rent for a month you already marked paid by hand.

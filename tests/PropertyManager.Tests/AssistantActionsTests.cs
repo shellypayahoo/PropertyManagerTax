@@ -98,7 +98,7 @@ public sealed class AssistantActionsTests : IDisposable
     public async Task RentPayment_FindsTheLease_WarnsAboutDoubleEntry_AndRecordsIt()
     {
         await actions.ProposeRecordRentPaymentAsync("Jane", 1000m, "2026-10-01", "2026-10", "zelle");
-        await actions.ProposeRecordRentPaymentAsync("Taylor B", 1000m, "2026-11-01", "2026-11");
+        await actions.ProposeRecordRentPaymentAsync("Taylor B", 1000m, "2026-11-01", "2026-11", "paypal");
 
         var (october, november) = (conversation.Proposals[0], conversation.Proposals[1]);
         Assert.Contains(october.Details, d => d.StartsWith("⚠"));
@@ -111,6 +111,7 @@ public sealed class AssistantActionsTests : IDisposable
         await using var db = dbFactory.CreateDbContext();
         Assert.Equal([new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 1)], await db.RentPayments.OrderBy(p => p.ForMonth).Select(p => p.ForMonth).ToListAsync());
         Assert.Equal(ProposalState.Dismissed, october.State);
+        Assert.Equal(RentPaymentMethod.PayPal, (await db.RentPayments.SingleAsync(p => p.ForMonth == new DateOnly(2026, 11, 1))).Method);
     }
 
     [Fact]

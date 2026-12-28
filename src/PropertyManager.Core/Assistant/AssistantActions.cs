@@ -238,7 +238,7 @@ public partial class AssistantActions(
         [Description("Amount paid.")] decimal amount,
         [Description("Date received, yyyy-MM-dd.")] string date,
         [Description("Month the rent is for, yyyy-MM (defaults to the month received).")] string? forMonth = null,
-        [Description("How it was paid: Zelle, BankTransfer, Check, Cash, Card, Other (default Zelle).")] string? method = null,
+        [Description("How it was paid: Zelle, BankTransfer, Check, Cash, Card, PayPal, Other (default Zelle).")] string? method = null,
         [Description("Optional notes.")] string? notes = null,
         CancellationToken ct = default)
     {
@@ -261,11 +261,11 @@ public partial class AssistantActions(
         {
             return $"\"{forMonth}\" isn't a month; use yyyy-MM.";
         }
-        var payMethod = PaymentMethod.Zelle;
+        var payMethod = RentPaymentMethod.Zelle;
         if (method is not null)
         {
-            if (ResolveMethod(method) is not { } pm) return $"\"{method}\" isn't a payment method; use {string.Join(", ", Enum.GetNames<PaymentMethod>())}.";
-            payMethod = pm;
+            if (!Enum.TryParse(NormalizeMethod(method), true, out payMethod) || !Enum.IsDefined(payMethod))
+                return $"\"{method}\" isn't a payment method; use {string.Join(", ", Enum.GetNames<RentPaymentMethod>())}.";
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -751,10 +751,12 @@ public partial class AssistantActions(
         $"\"{text}\" isn't a category. Use one of: {string.Join(", ", Enum.GetValues<ExpenseCategory>().Select(c => c.DisplayName()))}.";
 
     internal static PaymentMethod? ResolveMethod(string text) =>
-        Enum.TryParse<PaymentMethod>(text.Replace(" ", ""), true, out var m) ? m
-        : text.Contains("credit", StringComparison.OrdinalIgnoreCase) || text.Contains("debit", StringComparison.OrdinalIgnoreCase) ? PaymentMethod.Card
-        : text.Contains("transfer", StringComparison.OrdinalIgnoreCase) || text.Contains("ach", StringComparison.OrdinalIgnoreCase) ? PaymentMethod.BankTransfer
-        : null;
+        Enum.TryParse<PaymentMethod>(NormalizeMethod(text), true, out var m) ? m : null;
+
+    private static string NormalizeMethod(string text) =>
+        text.Contains("credit", StringComparison.OrdinalIgnoreCase) || text.Contains("debit", StringComparison.OrdinalIgnoreCase) ? nameof(PaymentMethod.Card)
+        : text.Contains("transfer", StringComparison.OrdinalIgnoreCase) || text.Contains("ach", StringComparison.OrdinalIgnoreCase) ? nameof(PaymentMethod.BankTransfer)
+        : text.Replace(" ", "");
 
     /// <summary>An existing vendor by name, or the name of a new one to add when applied.</summary>
     private static async Task<(int? Id, string? Name, bool IsNew)> ResolveVendorAsync(PropertyManagerDbContext db, string? name, CancellationToken ct)

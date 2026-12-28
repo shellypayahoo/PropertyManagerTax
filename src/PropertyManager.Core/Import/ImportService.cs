@@ -117,7 +117,7 @@ public class ImportService(IDbContextFactory<PropertyManagerDbContext> dbFactory
                     Date = item.Row.Date,
                     ForMonth = RentPayment.MonthOf(item.Row.Date),
                     Amount = item.Row.Amount,
-                    Method = item.Row.Description.Contains("zelle", StringComparison.OrdinalIgnoreCase) ? PaymentMethod.Zelle : PaymentMethod.BankTransfer,
+                    Method = item.Row.Description.Contains("zelle", StringComparison.OrdinalIgnoreCase) ? RentPaymentMethod.Zelle : RentPaymentMethod.BankTransfer,
                     Notes = item.Row.Description,
                 };
             }
