@@ -87,7 +87,7 @@ public sealed class ImportServiceTests : IDisposable
         await using var db = dbFactory.CreateDbContext();
         var payment = await db.RentPayments.SingleAsync();
         Assert.Equal(4500m, payment.Amount);
-        Assert.Equal(PaymentMethod.Zelle, payment.Method);
+        Assert.Equal(RentPaymentMethod.Zelle, payment.Method);
     }
 
     [Fact]

@@ -75,7 +75,7 @@ public sealed class ReportDetailTests : IDisposable
         {
             var unit = await db.Units.SingleAsync(u => u.PropertyId == taylorId && u.Label == "A");
             var lease = new Lease { Unit = unit, StartDate = new(2025, 1, 1), MonthlyRent = 4500m, Tenants = [new Tenant { FirstName = "Jane", LastName = "Sample" }] };
-            db.RentPayments.Add(new RentPayment { Lease = lease, Date = new(2026, 2, 2), ForMonth = new(2026, 2, 1), Amount = 4500m, Method = PaymentMethod.Zelle });
+            db.RentPayments.Add(new RentPayment { Lease = lease, Date = new(2026, 2, 2), ForMonth = new(2026, 2, 1), Amount = 4500m, Method = RentPaymentMethod.Zelle });
             await db.SaveChangesAsync();
         }
 
