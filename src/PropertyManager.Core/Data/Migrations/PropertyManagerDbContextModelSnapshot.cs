@@ -1197,6 +1197,57 @@ namespace PropertyManager.Core.Data.Migrations
                     b.ToTable("RentPayments");
                 });
 
+            modelBuilder.Entity("PropertyManager.Core.Entities.TaxChecklistFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IncludeInHandoff")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaxChecklistItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaxChecklistItemId");
+
+                    b.ToTable("TaxChecklistFiles");
+                });
+
+            modelBuilder.Entity("PropertyManager.Core.Entities.TaxChecklistItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year");
+
+                    b.ToTable("TaxChecklistItems");
+                });
+
             modelBuilder.Entity("PropertyManager.Core.Entities.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -1859,6 +1910,15 @@ namespace PropertyManager.Core.Data.Migrations
                     b.Navigation("Lease");
                 });
 
+            modelBuilder.Entity("PropertyManager.Core.Entities.TaxChecklistFile", b =>
+                {
+                    b.HasOne("PropertyManager.Core.Entities.TaxChecklistItem", null)
+                        .WithMany("Files")
+                        .HasForeignKey("TaxChecklistItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PropertyManager.Core.Entities.TextAttachment", b =>
                 {
                     b.HasOne("PropertyManager.Core.Entities.TextMessage", "TextMessage")
@@ -1959,6 +2019,11 @@ namespace PropertyManager.Core.Data.Migrations
             modelBuilder.Entity("PropertyManager.Core.Entities.RecurringExpense", b =>
                 {
                     b.Navigation("Targets");
+                });
+
+            modelBuilder.Entity("PropertyManager.Core.Entities.TaxChecklistItem", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("PropertyManager.Core.Entities.TextMessage", b =>

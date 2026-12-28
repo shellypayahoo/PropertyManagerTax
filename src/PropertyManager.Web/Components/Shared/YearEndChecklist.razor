@@ -1,0 +1,109 @@
+@* Tracks one year's accountant requests and explicitly selected private attachments. *@
+@inject IDbContextFactory<PropertyManagerDbContext> Factory
+@inject PropertyManager.Core.Storage.IDocumentStorage Storage
+
+<h2 class="h4" id="checklist">@Year year-end checklist</h2>
+<p>Gather your rental reports and personal tax papers here. Your salary and home stay out of the rental books.
+    Files on this checklist are never sent to Ask. Anyone with access to this app can open them, and app backups include them.</p>
+<FormError Message="@Error" />
+@if (items is not null)
+{
+    var count = items.Sum(i => i.Files.Count(f => f.IncludeInHandoff));
+    <p><a class="btn btn-outline-primary" href="reports/@Year/accountant-packet.zip?checklist=true">Download rental packet + @count selected @(count == 1 ? "file" : "files")</a></p>
+    <p class="small text-muted">Nothing is sent automatically. Mark an item Sent after you share it with your accountant.</p>
+    @foreach (var item in items)
+    {
+        <section @key="item.Id" class="card card-body mb-2">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <h3 class="h6 mb-0">@item.Title</h3>
+                <select class="form-select w-auto" aria-label="Status for @item.Title" @bind="item.Status" @bind:after="() => SaveStatusAsync(item)">
+                    @foreach (var status in Enum.GetValues<ChecklistStatus>()) { <option value="@status">@status</option> }
+                </select>
+            </div>
+            @foreach (var file in item.Files.OrderBy(f => f.Id))
+            {
+                <div class="my-1">
+                    <a href="checklist-files/@file.Id">@file.FileName</a>
+                    <label class="ms-2"><input type="checkbox" @bind="file.IncludeInHandoff" @bind:after="() => SaveSelectionAsync(file)" /> Include in handoff</label>
+                    @if (removeId == file.Id)
+                    {
+                        <button class="btn btn-sm btn-danger" @onclick="() => RemoveAsync(file)">Confirm removal</button>
+                        <button class="btn btn-sm btn-link" @onclick="() => removeId = null">Cancel</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-link" @onclick="() => removeId = file.Id">Remove file</button>
+                    }
+                </div>
+            }
+            <form method="post" action="reports/@Year/checklist/@item.Id/upload" enctype="multipart/form-data" data-file-upload data-return-hash="#checklist" class="mt-2">
+                <AntiforgeryToken />
+                <input type="file" name="file" required accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic" aria-label="File for @item.Title" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Attach file</button>
+                <span data-upload-message hidden class="text-danger"></span>
+            </form>
+        </section>
+    }
+    <label for="new-checklist-item">Another item your accountant needs</label>
+    <div class="input-group mb-3">
+        <input id="new-checklist-item" class="form-control" maxlength="200" @bind="title" @bind:event="oninput" placeholder="e.g. Personal property tax bill" />
+        <button class="btn btn-outline-primary" disabled="@string.IsNullOrWhiteSpace(title)" @onclick="AddAsync">Add item</button>
+    </div>
+}
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public string? Error { get; set; }
+    private List<TaxChecklistItem>? items;
+    private string title = "";
+    private int? removeId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await Factory.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await db.TaxChecklistItems.AnyAsync(i => i.Year == Year))
+        {
+            foreach (var label in new[] { "Rental reports and receipts (accountant packet)", "Salary and wages (W-2)", "Personal home mortgage interest (Form 1098)" })
+                db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
+            await db.SaveChangesAsync();
+        }
+        await transaction.CommitAsync();
+        await LoadAsync(db);
+    }
+
+    private async Task LoadAsync(PropertyManagerDbContext db) =>
+        items = await db.TaxChecklistItems.AsNoTracking().Include(i => i.Files).Where(i => i.Year == Year).OrderBy(i => i.Id).ToListAsync();
+
+    private async Task AddAsync()
+    {
+        var label = title.Trim();
+        if (label.Length == 0) return;
+        title = "";
+        await using var db = await Factory.CreateDbContextAsync();
+        db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
+        await db.SaveChangesAsync();
+        await LoadAsync(db);
+    }
+
+    private async Task SaveStatusAsync(TaxChecklistItem item)
+    {
+        await using var db = await Factory.CreateDbContextAsync();
+        await db.TaxChecklistItems.Where(i => i.Id == item.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, item.Status));
+    }
+
+    private async Task SaveSelectionAsync(TaxChecklistFile file)
+    {
+        await using var db = await Factory.CreateDbContextAsync();
+        await db.TaxChecklistFiles.Where(f => f.Id == file.Id).ExecuteUpdateAsync(s => s.SetProperty(f => f.IncludeInHandoff, file.IncludeInHandoff));
+    }
+
+    private async Task RemoveAsync(TaxChecklistFile file)
+    {
+        await using var db = await Factory.CreateDbContextAsync();
+        await db.TaxChecklistFiles.Where(f => f.Id == file.Id).ExecuteDeleteAsync();
+        await Storage.DeleteAsync(file.StorageKey);
+        removeId = null;
+        await LoadAsync(db);
+    }
+}

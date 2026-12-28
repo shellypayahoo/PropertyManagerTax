@@ -4,7 +4,7 @@
 @inject TimeProvider Clock
 @* Reports, by year, in tabs: profit and loss by property and Schedule E line (with the items behind each number and a
    PDF), cash flow, rent collection, vendors, 1099s, and depreciation. The accountant packet button builds a zip of the
-   whole year. *@
+   whole year. The year-end checklist can add selected personal files to a separate download. *@
 
 <PageTitle>Reports</PageTitle>
 
@@ -30,7 +30,11 @@
     </ul>
 </div>
 
-@if (tab == "cash")
+@if (tab == "checklist")
+{
+    <YearEndChecklist @key="year" Year="year" Error="@(ChecklistYear == year ? FileError : null)" />
+}
+else if (tab == "cash")
 {
     <CashFlowReport Year="year" />
 }
@@ -179,6 +183,8 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery] public int? ChecklistYear { get; set; }
+    [SupplyParameterFromQuery] public string? FileError { get; set; }
     private IReadOnlyList<PropertyProfitAndLoss>? statements;
     private int year;
     private int currentYear;
@@ -204,7 +210,7 @@ else
     private string tab = "pnl";
 
     private static readonly (string Key, string Label)[] Tabs =
-        [("pnl", "Profit & loss"), ("cash", "Cash flow"), ("rent", "Rent collection"), ("vendors", "Vendors"), ("1099", "1099s"), ("depreciation", "Depreciation")];
+        [("pnl", "Profit & loss"), ("cash", "Cash flow"), ("rent", "Rent collection"), ("vendors", "Vendors"), ("1099", "1099s"), ("depreciation", "Depreciation"), ("checklist", "Year-end checklist")];
 
     private IEnumerable<ExpenseCategory> UsedCategories =>
         statements!.SelectMany(s => s.Expenses).Select(e => e.Category).Distinct().Order();
@@ -214,6 +220,11 @@ else
         today = DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
         currentYear = today.Year;
         year = currentYear;
+        if (ChecklistYear is int requested && requested >= currentYear - 5 && requested <= currentYear)
+        {
+            year = requested;
+            tab = "checklist";
+        }
         (customFrom, customTo) = (new DateOnly(currentYear, 1, 1), today);
         await LoadAsync();
     }
