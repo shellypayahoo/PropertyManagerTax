@@ -509,6 +509,8 @@ The **Reports** page has tabs next to **Profit & loss**, each for the chosen yea
 
 **Reports → Year-end checklist** brings rental and personal tax preparation into one place for the selected year. Mark each item **Needed**, **Ready**, or **Sent**, or add a request from your accountant. Attach a W-2, your personal home's Form 1098, or other paperwork without entering salary as rent or your home as a rental property.
 
+The checklist includes dividends, interest income, and charitable contribution records, even for a year you've already started. Under **Other records you may have**, add just the items that apply: investment sales, stock compensation, K-1s, estimated tax payments, retirement distributions or Roth conversions, and noncash gifts. These are reminders to gather paperwork, not decisions about what is taxable or deductible.
+
 Files start unchecked. Select **Include in handoff** next to each file you want, then download the rental packet plus the selected files. The ordinary rental packet stays rental-only. Neither download sends email or marks anything sent. Checklist files stay out of Ask, but are accessible to people who can open the app and are included in its document backups.
 
 **Reports → Download <year> packet for your accountant** makes one zip with the year's books:
