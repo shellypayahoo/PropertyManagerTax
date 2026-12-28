@@ -44,6 +44,17 @@
             </form>
         </section>
     }
+    <label for="suggested-checklist-item">Other records you may have</label>
+    <div class="input-group mb-3">
+        <select id="suggested-checklist-item" class="form-select" @bind="suggestion">
+            <option value="">Choose one if it applies</option>
+            @foreach (var label in OptionalItems.Where(label => !items.Any(i => SameTitle(i.Title, label))))
+            {
+                <option value="@label">@label</option>
+            }
+        </select>
+        <button class="btn btn-outline-primary" disabled="@(suggestion.Length == 0)" @onclick="AddSuggestionAsync">Add to checklist</button>
+    </div>
     <label for="new-checklist-item">Another item your accountant needs</label>
     <div class="input-group mb-3">
         <input id="new-checklist-item" class="form-control" maxlength="200" @bind="title" @bind:event="oninput" placeholder="e.g. Personal property tax bill" />
@@ -56,18 +67,31 @@
     [Parameter] public string? Error { get; set; }
     private List<TaxChecklistItem>? items;
     private string title = "";
+    private string suggestion = "";
     private int? removeId;
+
+    private static readonly string[] StarterItems = [
+        "Rental reports and receipts (accountant packet)", "Salary and wages (W-2)", "Personal home mortgage interest (Form 1098)",
+        "Dividends (1099-DIV or brokerage statement)", "Interest income (1099-INT or bank statement)",
+        "Charitable contributions (receipts and acknowledgment letters)"
+    ];
+    private static readonly string[] OptionalItems = [
+        "Investment sales (1099-B and cost basis records)", "Stock compensation (vesting and exercise statements)",
+        "Partnership, S corporation, or trust income (Schedule K-1)", "Federal and state estimated tax payment confirmations",
+        "Retirement distributions and Roth conversions (1099-R)", "Noncash charitable gifts (stock transfer records or appraisals)"
+    ];
+    private static bool SameTitle(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnInitializedAsync()
     {
         await using var db = await Factory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        if (!await db.TaxChecklistItems.AnyAsync(i => i.Year == Year))
+        var existing = await db.TaxChecklistItems.Where(i => i.Year == Year).Select(i => i.Title).ToListAsync();
+        foreach (var label in StarterItems.Where(label => !existing.Any(t => SameTitle(t, label))))
         {
-            foreach (var label in new[] { "Rental reports and receipts (accountant packet)", "Salary and wages (W-2)", "Personal home mortgage interest (Form 1098)" })
-                db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
-            await db.SaveChangesAsync();
+            db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
         }
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
         await LoadAsync(db);
     }
@@ -80,9 +104,27 @@
         var label = title.Trim();
         if (label.Length == 0) return;
         title = "";
+        await AddItemAsync(label);
+    }
+
+    private async Task AddSuggestionAsync()
+    {
+        var label = suggestion;
+        suggestion = "";
+        if (!OptionalItems.Contains(label)) return;
+        await AddItemAsync(label, onlyIfMissing: true);
+    }
+
+    private async Task AddItemAsync(string label, bool onlyIfMissing = false)
+    {
         await using var db = await Factory.CreateDbContextAsync();
-        db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
-        await db.SaveChangesAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!onlyIfMissing || !(await db.TaxChecklistItems.Where(i => i.Year == Year).Select(i => i.Title).ToListAsync()).Any(t => SameTitle(t, label)))
+        {
+            db.TaxChecklistItems.Add(new() { Year = Year, Title = label });
+            await db.SaveChangesAsync();
+        }
+        await transaction.CommitAsync();
         await LoadAsync(db);
     }
 
